@@ -83,10 +83,10 @@ async function prepareImages(values: string[]): Promise<PreparedImage[]> {
   });
 }
 
-function nanoReference(image: PreparedImage, index: number) {
+function nanoReference(image: PreparedImage, index: number, label?: string) {
   return {
     image: image.url,
-    text: `Referencia ${index + 1}`,
+    text: label ? `Reference ${index + 1}: ${label}` : `Referencia ${index + 1}`,
     ...(image.mimeType ? { mime_type: image.mimeType } : {}),
   };
 }
@@ -105,7 +105,7 @@ function dimensionsForRatio(ratio: string, max = 1440) {
   return { width: Math.round(longSide * widthRatio / heightRatio), height: longSide };
 }
 
-export async function generateImage(input: { model: string; prompt: string; aspectRatio?: string; resolution?: string; seed?: number; promptEnhancement?: boolean; referenceImages?: string[] }) {
+export async function generateImage(input: { model: string; prompt: string; aspectRatio?: string; resolution?: string; seed?: number; promptEnhancement?: boolean; referenceImages?: string[]; referenceLabels?: string[] }) {
   const model = getModel(input.model);
   if (!model || !model.modes.includes("image")) throw new Error("UNSUPPORTED_MODEL");
   const references = await prepareImages(input.referenceImages ?? []);
@@ -130,7 +130,7 @@ export async function generateImage(input: { model: string; prompt: string; aspe
         prompt: input.prompt,
         aspect_ratio: input.aspectRatio ?? "1:1",
         resolution: input.resolution ?? (model.id === "nano-banana-pro" ? "2K" : "1K"),
-        ...(references.length ? { reference_images: references.map(nanoReference) } : {}),
+        ...(references.length ? { reference_images: references.map((image, index) => nanoReference(image, index, input.referenceLabels?.[index])) } : {}),
         ...(model.id === "nano-banana-pro-flash" ? { use_google_search_tool: false } : {}),
       }),
     });

@@ -12,7 +12,9 @@ import { SubjectMaskEditor } from "./SubjectMaskEditor";
 import { PropertiesPanel } from "./PropertiesPanel";
 import { LayersPanel } from "./LayersPanel";
 import { OverlayControls } from "./OverlayControls";
+import { VersionRecovery } from "./VersionRecovery";
 import { GenerationModeControls } from "./GenerationModeControls";
+import { updateProjectCasting } from "@/lib/social/strict-transfer";
 import { referencePlan } from "@/lib/social/generation";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -147,7 +149,8 @@ export function PostEditor({ onContinue, continueLabel, onApplyDesign, onUndoApp
         <div ref={inspectorContent} className="post-inspector-content" role="tabpanel" id={`post-panel-${panel}`} aria-labelledby={`post-tab-${panel}`}>
           {panel === "image" && <>
             <div className="post-panel-heading"><span className="post-section-kicker"><Sparkles size={12} aria-hidden="true" />IMAGEN CON IA</span><h3>{generated ? "Creá una nueva versión" : "Dale forma a tu idea"}</h3><p>{generated ? "Elegí el resultado que buscás y contanos tu idea." : "Elegí cómo mostrar el producto y describí la escena."}</p></div>
-            <GenerationModeControls compact settings={settings} product={project.product} image={project.composition.productImage} disabled={busy || generating || pending} onChange={(generationSettings) => onProject({ generationSettings })} onError={onError}>
+            <VersionRecovery project={project} disabled={busy || generating || pending} onChange={next => { onProject(next); onRefinement(""); }} />
+            <GenerationModeControls compact settings={settings} product={project.product} image={project.composition.productImage} disabled={busy || generating || pending} onChange={(generationSettings) => onProject(updateProjectCasting(project, generationSettings))} onError={onError}>
             <div className="post-scene-section"><label><span className="post-step-title"><i className="post-step-number" aria-hidden="true"><PencilLine size={14} /></i>Contanos tu idea</span><textarea rows={4} maxLength={1500} value={project.creativeBrief || ""} onChange={(event) => onProject({ creativeBrief: event.target.value })} placeholder={settings.creativeMode === "garment" ? "La prenda extendida sobre una mesa de mármol, con luz natural y sombras suaves…" : "Un corredor de concreto, luz lateral y un ambiente cinematográfico…"} /><span className="post-input-meta"><span>Describí el lugar, la luz y el estilo.</span><span>{(project.creativeBrief || "").length}/1500</span></span></label>
             {generated && <label>Ajustes para esta versión (opcional)<input maxLength={700} value={refinement} onChange={(event) => onRefinement(event.target.value)} placeholder="Más oscuro, más aire, otro entorno…" /></label>}
             </div></GenerationModeControls>

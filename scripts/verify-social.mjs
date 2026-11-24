@@ -6,11 +6,12 @@ import ts from "typescript";
 const moduleCache = new Map();
 async function moduleUrl(path) {
   if (moduleCache.has(path.href)) return moduleCache.get(path.href);
+  if (path.pathname.endsWith(".json")) return `data:text/javascript;base64,${Buffer.from(`export default ${await readFile(path, "utf8")}`).toString("base64")}`;
   let code = ts.transpileModule(await readFile(path, "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
   const imports = [...code.matchAll(/from\s+["']([^"']+)["']/g)];
   for (const match of imports) {
     const specifier = match[1];
-    const resolved = specifier.startsWith("@/") ? await moduleUrl(new URL(`../${specifier.slice(2)}.ts`, import.meta.url)) : specifier.startsWith(".") ? await moduleUrl(new URL(`${specifier}.ts`, path)) : import.meta.resolve(specifier === "next/server" ? "next/server.js" : specifier);
+    const resolved = specifier.startsWith("@/") ? await moduleUrl(new URL(`../${specifier.slice(2)}.ts`, import.meta.url)) : specifier.startsWith(".") ? await moduleUrl(new URL(specifier.endsWith(".json") ? specifier : `${specifier}.ts`, path)) : import.meta.resolve(specifier === "next/server" ? "next/server.js" : specifier);
     code = code.replace(match[0], `from ${JSON.stringify(resolved)}`);
   }
   const url = `data:text/javascript;base64,${Buffer.from(code).toString("base64")}`;
@@ -168,7 +169,7 @@ assert.equal(allPlan.model, "nano-banana-pro"); assert.equal(allPlan.productImag
 assert.equal(new Set(allPlan.referenceImages).size, 14, "The primary view is never duplicated");
 const personSettings = schema.generationSettingsSchema.parse({ creativeMode: "new-model", referenceStrategy: "all", targetModelImage: "data:image/png;base64,dGVzdA==" });
 const personPlan = referencePlan(manyViews, primaryView, personSettings);
-assert.equal(personPlan.productImages.length, 13); assert.equal(personPlan.referenceImages.length, 14); assert.equal(personPlan.referenceImages.at(-1), personSettings.targetModelImage);
+assert.equal(personPlan.productImages.length, 13); assert.equal(personPlan.referenceImages.length, 14); assert.equal(personPlan.referenceImages[0], personSettings.targetModelImage);
 const economyPlan = referencePlan(manyViews, primaryView, { ...personSettings, referenceStrategy: "economy" });
 assert.equal(economyPlan.model, "nano-banana-pro", "Automatic casting uses Pro even for a single identity photo"); assert.equal(economyPlan.productImages.length, 13); assert.equal(economyPlan.referenceImages.length, 14);
 const garmentPrompt = socialImagePrompt({ ...input, generationSettings: allSettings }, product, 14);
@@ -192,7 +193,7 @@ const singlePreset = modelPresetSettings(schema.generationSettingsSchema.parse({
 assert.equal(singlePreset.creativeMode, "new-model");
 const smallCastingPlan = referencePlan({ images: { nodes: [{ url: primaryView }] } }, primaryView, singlePreset);
 assert.equal(smallCastingPlan.model, "nano-banana-pro", "One catalog photo plus one preset photo must not fall back to Flash");
-assert.deepEqual(smallCastingPlan.referenceImages, [primaryView, presetViews[3]]);
+assert.deepEqual(smallCastingPlan.referenceImages, [presetViews[3], primaryView]);
 const explicitCastingFlash = referencePlan({ images: { nodes: [{ url: primaryView }] } }, primaryView, { ...singlePreset, model: "nano-banana-pro-flash" });
 assert.equal(explicitCastingFlash.model, "nano-banana-pro-flash", "An explicit model choice is never silently upgraded");
 assert.equal(singlePreset.targetModelImage, presetViews[3], "Any populated slot can supply the identity, including only a face reference");
@@ -200,8 +201,8 @@ assert.deepEqual(singlePreset.modelViews, [presetViews[3]]);
 assert.equal(singlePreset.modeInstructions, "", "Applying an identity clears conflicting catalog-person instructions");
 assert.throws(() => modelPresetSettings(singlePreset, [null, null, null, null], "Empty"));
 const transferPlan = referencePlan(manyViews, primaryView, singlePreset);
-assert.equal(transferPlan.referenceImages[0], primaryView);
-assert.equal(transferPlan.referenceImages.at(-1), presetViews[3]);
+assert.equal(transferPlan.referenceImages[0], presetViews[3]);
+assert.equal(transferPlan.referenceImages[1], primaryView);
 const presetTransferPrompt = socialImagePrompt({ ...input, generationSettings: { ...singlePreset, modeInstructions: "Retain the catalog person" }, brief: "Keep the source model" }, product, transferPlan.productImages.length);
 assert(presetTransferPrompt.includes("MANDATORY IDENTITY TRANSFER"));
 assert(presetTransferPrompt.includes("face, facial structure, skin tone, hair, body shape and body proportions"));
@@ -212,18 +213,21 @@ assert(viewsOnlyPrompt.includes("MANDATORY IDENTITY TRANSFER"), "Identity views 
 const presetPlan = referencePlan(manyViews, primaryView, presetSettings);
 assert.equal(presetPlan.model, "nano-banana-pro", "Four identity views automatically select Pro");
 assert.equal(presetPlan.productImages.length, 10, "Four identity references leave ten product references");
-assert.deepEqual(presetPlan.referenceImages.slice(-4), presetViews, "The primary model view is not sent twice");
+assert(presetTransferPrompt.includes("LOCKED GARMENT DESIGN"));
+assert(presetTransferPrompt.includes("short skirt with a long asymmetric panel"));
+assert(presetTransferPrompt.includes("simplify the pose or scene instead"));
+assert.deepEqual(presetPlan.referenceImages.slice(0, 4), presetViews, "The primary model view is not sent twice");
 assert.throws(() => referencePlan(manyViews, primaryView, { ...presetSettings, model: "nano-banana-pro-flash" }), /cuatro vistas/);
-assert(socialImagePrompt({ ...input, generationSettings: presetSettings }, product, 10).includes("References 11 through 14"));
+assert(socialImagePrompt({ ...input, generationSettings: presetSettings }, product, 10).includes("References 1 through 4"));
 const artReferences = ["style", "shot", "object", "model", "style", "shot"].map((role, i) => ({ id: `art-${i}`, name: `Reference ${i}`, role, image: `data:image/png;base64,${["YQ==", "Yg==", "Yw==", "ZA==", "ZQ==", "Zg=="][i]}` }));
 const campaignSettings = schema.generationSettingsSchema.parse({ ...presetSettings, artReferences });
 const campaignPlan = referencePlan(manyViews, primaryView, campaignSettings);
 assert.equal(campaignPlan.model, "nano-banana-pro");
 assert.equal(campaignPlan.productImages.length, 4, "Reserve space for four identity views and six art references");
-assert.deepEqual(campaignPlan.referenceImages.slice(4, 8), presetViews);
+assert.deepEqual(campaignPlan.referenceImages.slice(0, 4), presetViews);
 assert.deepEqual(campaignPlan.referenceImages.slice(8), artReferences.map(ref => ref.image));
 const campaignPrompt = socialImagePrompt({ ...input, generationSettings: campaignSettings }, product, 4);
-assert(campaignPrompt.includes("References 5 through 8"), "Identity instructions stop before creative references");
+assert(campaignPrompt.includes("References 1 through 4"), "Identity instructions stop before creative references");
 assert(campaignPrompt.includes("ART REFERENCE 9: Reference 0. Role: style"));
 assert(campaignPrompt.includes("ART REFERENCE 14: Reference 5. Role: shot"));
 assert.throws(() => referencePlan(manyViews, primaryView, { ...campaignSettings, model: "nano-banana-pro-flash" }));
@@ -237,7 +241,7 @@ assert.equal(zipView.getUint32(14, true), 0xcbf43926, "ZIP records the standard 
 assert.equal(zipView.getUint32(archive.length - 22, true), 0x06054b50);
 assert.equal(zipView.getUint16(archive.length - 14, true), 1);
 const transferPrompt = socialImagePrompt({ ...input, generationSettings: personSettings }, product, 13);
-assert(transferPrompt.includes("References 14 through 14")); assert(transferPrompt.includes("DIFFERENT ADULT MODEL"));
+assert(transferPrompt.includes("References 1 through 1")); assert(transferPrompt.includes("Keep the exact adult person from reference 1"));
 await renderComposition(canvas, { ...composition, generatedImage: "data:image/png;base64,dGVzdA==", text: "" }, SADAELS);
 const generatedDraw = draws.at(-1);
 assert(generatedDraw[0].url.startsWith("data:image/png"), "The generated artwork replaces the original photograph on the canvas");
@@ -428,12 +432,11 @@ globalThis.fetch = async (url, init = {}) => {
   if (url.endsWith("/nano-banana-pro") && init.method === "POST") {
     proPosts++; const body = JSON.parse(init.body);
     assert.equal(body.resolution, "1K"); assert.equal(body.reference_images.length, 14);
-    assert.equal(body.reference_images[0].image, primaryView);
-    if (body.prompt.includes("References 14 through 14")) {
-      assert.equal(body.reference_images.at(-1).image, "https://cdn-magnific.com/target.png");
-      assert.equal(body.reference_images.at(-1).mime_type, "image/png");
-      assert(body.prompt.includes("Images 1 through 13"));
-    } else assert(body.prompt.includes("Remove every person"));
+    if (body.prompt.includes("References 1 through 1")) {
+      assert.equal(body.reference_images[0].image, "https://cdn-magnific.com/target.png");
+      assert.equal(body.reference_images[0].mime_type, "image/png");
+      assert(body.prompt.includes("Images 2 through 14"));
+    } else { assert.equal(body.reference_images[0].image, primaryView); assert(body.prompt.includes("Remove every person")); }
     return Response.json({ data: { task_id: "pro-task-1", status: "CREATED" } });
   }
   if (url.endsWith("/pro-task-1")) { assert(url.includes("/nano-banana-pro/pro-task-1")); return Response.json({ data: { status: "COMPLETED", generated: [] } }); }
@@ -668,3 +671,120 @@ assert.equal(providerFailureReason({ data: { status: "FAILED" } }), undefined);
 assert(generationFailureMessage().includes("no devolvi"));
 assert(generationFailureMessage("The AI model did not return a generated result").includes("sin devolver una imagen"));
 assert(generationFailureMessage("Invalid image").includes("Invalid image"));
+
+// Strict presets: fitting is isolated from art; only a matching reviewed fitting unlocks scene editing.
+const { strictTransferPlan, strictTransferPrompt, hasApprovedFitting, updateProjectCasting } = await import(await moduleUrl(new URL("../lib/social/strict-transfer.ts", import.meta.url)));
+const strictSettings = schema.generationSettingsSchema.parse({ ...presetSettings, modelPresetId: "F05_Ingrid", modelDescription: "Ingrid", artReferences });
+const strictProduct = { ...manyViews, id: product.id };
+const fittingPlan = referencePlan(strictProduct, primaryView, strictSettings);
+assert.equal(fittingPlan.stage, "fitting");
+assert.equal(fittingPlan.model, "nano-banana-pro");
+assert.equal(fittingPlan.productImages.length, 10, "Fitting excludes all scene references to reserve garment evidence");
+assert.deepEqual(fittingPlan.referenceImages.slice(0, 4), presetViews);
+assert.equal(fittingPlan.referenceImages.length, 14);
+assert.equal(fittingPlan.referenceLabels.length, 14);
+const fittingPrompt = strictTransferPrompt(strictSettings, { ...product }, 10, "CREATIVE_SENTINEL change the outfit", "Preserve the original hem");
+assert(!fittingPrompt.includes("CREATIVE_SENTINEL"), "Creative briefs cannot interfere with fitting");
+assert(!fittingPrompt.includes("Reference 0"), "Art images do not leak into fitting instructions");
+assert(fittingPrompt.includes("plain light-gray background"));
+assert(fittingPrompt.includes("Preserve the original hem"));
+const reviewedSettings = schema.generationSettingsSchema.parse({ ...strictSettings, approvedFitting: { image: presetViews[0], productId: product.id, presetId: "F05_Ingrid" } });
+assert(hasApprovedFitting(reviewedSettings, product.id));
+const strictScene = strictTransferPlan(strictProduct, primaryView, reviewedSettings);
+assert.equal(strictScene.stage, "campaign");
+assert.equal(strictScene.referenceImages[0], reviewedSettings.approvedFitting.image);
+assert.equal(strictScene.identityStart, 2);
+assert.equal(strictScene.productStart, 6);
+assert.equal(strictScene.productImages.length, 3);
+assert.equal(strictScene.referenceImages.length, 14);
+assert.equal(strictScene.referenceLabels.length, 14);
+const scenePrompt = strictTransferPrompt(reviewedSettings, product, 3, "SCENE_SENTINEL", "");
+assert(scenePrompt.includes("SCENE_SENTINEL"));
+assert(scenePrompt.includes("Explicit requests for a new pose, facial expression, gaze, action or camera angle are allowed"));
+assert(!scenePrompt.includes("Preserve pose and viewing angle; change surroundings"));
+assert.equal(strictTransferPlan({ ...strictProduct, id: "other-product" }, primaryView, reviewedSettings).stage, "fitting", "A fitting cannot be reused for another Shopify garment");
+assert.equal(strictTransferPlan(strictProduct, primaryView, { ...reviewedSettings, modelPresetId: "F01_Lucia" }).stage, "fitting", "Changing the preset invalidates approval");
+assert.throws(() => strictTransferPlan(strictProduct, primaryView, { ...strictSettings, targetModelImage: null, modelViews: [] }));
+assert.throws(() => strictTransferPlan(strictProduct, primaryView, { ...strictSettings, modelPresetId: "unknown" }));
+assert(hasApprovedFitting(schema.generationSettingsSchema.parse(JSON.parse(JSON.stringify(reviewedSettings))), product.id), "Approval survives save/reload");
+console.log("Strict transfer: source separation, isolated fitting, persisted approval, matching product/preset, scene base and reference budgets passed.");
+
+const castChange = updateProjectCasting({ id: "cast-test", composition: { generatedImage: presetViews[0], aiReviewed: true }, generationSettings: reviewedSettings, generation: { taskId:"old-fitting",stage:"fitting",status:"completed",model:"nano-banana-pro" } }, { ...reviewedSettings, modelPresetId:"F01_Lucia" });
+assert.equal(castChange.generation, undefined);
+assert.equal(castChange.generationSettings.approvedFitting, null);
+assert.equal(castChange.composition.generatedImage, null);
+console.log("Casting changes invalidate the previous output and fitting approval.");
+
+let strictPayload;
+globalThis.fetch = async (url, init = {}) => {
+  url = String(url);
+  if (url.includes("myshopify.com")) return Response.json({ data: { product: manyViews } });
+  if (url.endsWith("/uploads/request-url")) {
+    const count = JSON.parse(init.body).files.length;
+    return Response.json({ files: Array.from({ length: count }, (_, index) => ({ upload_url: `https://upload.example.test/strict-${index}`, asset_url: `https://cdn-magnific.com/strict-${index}.png`, headers: {} })) });
+  }
+  if (url.startsWith("https://upload.example.test/strict-")) return new Response("", { status: 200 });
+  if (url.endsWith("/nano-banana-pro") && init.method === "POST") {
+    strictPayload = JSON.parse(init.body);
+    return Response.json({ data: { task_id: "strict-task", status: "CREATED" } });
+  }
+  throw new Error("Unexpected strict API request");
+};
+const strictApiInput = { ...proInput, requestId: "a2aba871-44bc-421f-8118-fcbb034679e0", generationSettings: strictSettings, brief: "CREATIVE_SENTINEL" };
+const strictApiResult = await POST(postRequest(strictApiInput));
+assert.equal(strictApiResult.status, 200);
+assert.equal((await strictApiResult.json()).stage, "fitting");
+assert.equal(strictPayload.resolution, "2K");
+assert(!strictPayload.prompt.includes("CREATIVE_SENTINEL"));
+assert.equal(strictPayload.reference_images.length, 14);
+assert(strictPayload.reference_images[0].text.includes("PERSON SOURCE ONLY"));
+const sceneApiResult = await POST(postRequest({ ...strictApiInput, requestId: "a2aba871-44bc-421f-8118-fcbb034679e1", generationSettings: reviewedSettings }));
+assert.equal(sceneApiResult.status, 200);
+assert.equal((await sceneApiResult.json()).stage, "campaign");
+assert(strictPayload.reference_images[0].text.includes("APPROVED FITTING"));
+assert(strictPayload.prompt.includes("CREATIVE_SENTINEL"));
+console.log("Strict API: isolated 2K fitting, matching approved scene, source labels and returned stage passed with mocked provider calls.");
+
+const { incrementalEditPlan, incrementalEditPrompt, snapshotVersions, restorePreviousVersion } = await import(await moduleUrl(new URL("../lib/social/incremental-edit.ts", import.meta.url)));
+const editSource = { image: presetViews[0], productId: product.id, presetId: "F05_Ingrid", stage: "campaign" };
+const deltaPlan = incrementalEditPlan({ ...manyViews, id: product.id }, primaryView, reviewedSettings, editSource);
+assert.equal(deltaPlan.referenceImages[0], editSource.image, "Incremental edits must use the current result as the canvas");
+assert.equal(deltaPlan.referenceImages.length, 14);
+assert.equal(deltaPlan.referenceImages.length, deltaPlan.referenceLabels.length);
+assert.equal(deltaPlan.stage, "campaign");
+assert.equal(deltaPlan.model, "nano-banana-pro");
+const deltaPrompt = incrementalEditPrompt(reviewedSettings, editSource, "Make only the background slightly darker");
+assert(deltaPrompt.includes("Make only the background slightly darker"));
+assert(deltaPrompt.includes("do not recreate the scene from scratch"));
+assert(!deltaPrompt.includes("CREATIVE_SENTINEL"));
+assert(!deltaPrompt.includes("Reference 0"), "Art references are not replayed during a minimal edit");
+assert.throws(() => incrementalEditPlan({ ...manyViews, id:"other" }, primaryView, reviewedSettings, editSource));
+assert.throws(() => incrementalEditPlan({ ...manyViews, id:product.id }, primaryView, { ...reviewedSettings, modelPresetId:"F01_Lucia" }, editSource));
+const achieved = { ...transferredProject, generationSettings: reviewedSettings, generation: { taskId:"achieved",stage:"campaign",model:"nano-banana-pro",status:"completed" }, composition: { ...transferredProject.composition,generatedImage:presetViews[0],aiReviewed:true } };
+const editedProject = schema.projectSchema.parse({ ...achieved, previousVersions: snapshotVersions(achieved), composition: { ...achieved.composition,generatedImage:presetViews[1],aiReviewed:false } });
+const recovered = restorePreviousVersion(schema.projectSchema.parse(JSON.parse(JSON.stringify(editedProject))));
+assert.deepEqual(recovered.composition, achieved.composition);
+assert.deepEqual(recovered.generationSettings, achieved.generationSettings);
+assert.deepEqual(recovered.generation, achieved.generation);
+assert.equal(recovered.previousVersions.length, 0);
+assert.equal(snapshotVersions({ ...achieved, previousVersions:Array(3).fill(snapshotVersions(achieved)[0]) }).length, 3, "Recovery history is bounded");
+const editApiResult = await POST(postRequest({ ...strictApiInput, requestId:"a2aba871-44bc-421f-8118-fcbb034679e2", generationSettings: reviewedSettings, editSource, refinement:"Make only the background slightly darker" }));
+assert.equal(editApiResult.status,200);
+assert.equal((await editApiResult.json()).stage,"campaign");
+assert.equal(strictPayload.resolution,"2K");
+assert(strictPayload.reference_images[0].text.includes("EDIT CANVAS"));
+assert(strictPayload.prompt.includes("Make only the background slightly darker"));
+assert(!strictPayload.prompt.includes("CREATIVE_SENTINEL"), "API must not replay the original brief during an edit");
+const badEdit = await POST(postRequest({ ...strictApiInput,requestId:"a2aba871-44bc-421f-8118-fcbb034679e3",generationSettings:reviewedSettings,editSource:{...editSource,presetId:"F01_Lucia"},refinement:"Darker background" }));
+assert.equal(badEdit.status,400);
+console.log("Incremental edit: current-result canvas, delta-only prompt, source matching, stage preservation and persisted version recovery passed. No live API calls.");
+
+const performanceDelta = "Make her smile naturally, look left and walk, keeping the same skirt";
+const performancePrompt = incrementalEditPrompt(reviewedSettings, editSource, performanceDelta);
+assert(performancePrompt.includes(performanceDelta));
+assert(performancePrompt.includes("REQUESTED PERFORMANCE CHANGES ARE ALLOWED"));
+assert(performancePrompt.includes("not a frozen expression or joint positions"));
+assert(performancePrompt.includes("Without an explicit request, preserve the existing expression, pose and camera angle"));
+assert(scenePrompt.includes("PERFORMANCE IS NOT IDENTITY"));
+assert(scenePrompt.includes("Do not reshape the body, redesign the garment"));
+console.log("Requested expression/pose changes allowed while identity, body proportions and garment construction remain constrained.");

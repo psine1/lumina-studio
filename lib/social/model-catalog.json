@@ -1,0 +1,119 @@
+[
+  {
+    "id": "F01_Lucia",
+    "name": "Lucia",
+    "gender": "mujeres",
+    "faceDetail": "/model-presets/F01_Lucia/face-detail.jpg",
+    "portrait": "/model-presets/F01_Lucia/portrait.webp",
+    "face": "/model-presets/F01_Lucia/face.jpg",
+    "body": "/model-presets/F01_Lucia/body.jpg"
+  },
+  {
+    "id": "F02_Aiko",
+    "name": "Aiko",
+    "gender": "mujeres",
+    "faceDetail": "/model-presets/F02_Aiko/face-detail.jpg",
+    "portrait": "/model-presets/F02_Aiko/portrait.webp",
+    "face": "/model-presets/F02_Aiko/face.jpg",
+    "body": "/model-presets/F02_Aiko/body.jpg"
+  },
+  {
+    "id": "F05_Ingrid",
+    "name": "Ingrid",
+    "gender": "mujeres",
+    "faceDetail": "/model-presets/F05_Ingrid/face-detail.jpg",
+    "portrait": "/model-presets/F05_Ingrid/portrait.webp",
+    "face": "/model-presets/F05_Ingrid/face.jpg",
+    "body": "/model-presets/F05_Ingrid/body.jpg"
+  },
+  {
+    "id": "F08_Leila",
+    "name": "Leila",
+    "gender": "mujeres",
+    "faceDetail": "/model-presets/F08_Leila/face-detail.jpg",
+    "portrait": "/model-presets/F08_Leila/portrait.webp",
+    "face": "/model-presets/F08_Leila/face.jpg",
+    "body": "/model-presets/F08_Leila/body.jpg"
+  },
+  {
+    "id": "F12d_Soraya",
+    "name": "Soraya",
+    "gender": "mujeres",
+    "faceDetail": "/model-presets/F12d_Soraya/face-detail.jpg",
+    "portrait": "/model-presets/F12d_Soraya/portrait.webp",
+    "face": "/model-presets/F12d_Soraya/face.jpg",
+    "body": "/model-presets/F12d_Soraya/body.jpg"
+  },
+  {
+    "id": "F14d_Malia",
+    "name": "Malia",
+    "gender": "mujeres",
+    "faceDetail": "/model-presets/F14d_Malia/face-detail.jpg",
+    "portrait": "/model-presets/F14d_Malia/portrait.webp",
+    "face": "/model-presets/F14d_Malia/face.jpg",
+    "body": "/model-presets/F14d_Malia/body.jpg"
+  },
+  {
+    "id": "M01_Tomas",
+    "name": "Tomas",
+    "gender": "hombres",
+    "faceDetail": "/model-presets/M01_Tomas/face-detail.jpg",
+    "portrait": "/model-presets/M01_Tomas/portrait.webp",
+    "face": "/model-presets/M01_Tomas/face.jpg",
+    "body": "/model-presets/M01_Tomas/body.jpg"
+  },
+  {
+    "id": "M05b_Elias",
+    "name": "Elias",
+    "gender": "hombres",
+    "faceDetail": "/model-presets/M05b_Elias/face-detail.jpg",
+    "portrait": "/model-presets/M05b_Elias/portrait.webp",
+    "face": "/model-presets/M05b_Elias/face.jpg",
+    "body": "/model-presets/M05b_Elias/body.jpg"
+  },
+  {
+    "id": "M08_Youssef",
+    "name": "Youssef",
+    "gender": "hombres",
+    "faceDetail": "/model-presets/M08_Youssef/face-detail.jpg",
+    "portrait": "/model-presets/M08_Youssef/portrait.webp",
+    "face": "/model-presets/M08_Youssef/face.jpg",
+    "body": "/model-presets/M08_Youssef/body.jpg"
+  },
+  {
+    "id": "M09_Lukas",
+    "name": "Lukas",
+    "gender": "hombres",
+    "faceDetail": "/model-presets/M09_Lukas/face-detail.jpg",
+    "portrait": "/model-presets/M09_Lukas/portrait.webp",
+    "face": "/model-presets/M09_Lukas/face.jpg",
+    "body": "/model-presets/M09_Lukas/body.jpg"
+  },
+  {
+    "id": "M11_Santino",
+    "name": "Santino",
+    "gender": "hombres",
+    "faceDetail": "/model-presets/M11_Santino/face-detail.jpg",
+    "portrait": "/model-presets/M11_Santino/portrait.webp",
+    "face": "/model-presets/M11_Santino/face.jpg",
+    "body": "/model-presets/M11_Santino/body.jpg"
+  },
+  {
+    "id": "M12_Darius",
+    "name": "Darius",
+    "gender": "hombres",
+    "faceDetail": "/model-presets/M12_Darius/face-detail.jpg",
+    "portrait": "/model-presets/M12_Darius/portrait.webp",
+    "face": "/model-presets/M12_Darius/face.jpg",
+    "body": "/model-presets/M12_Darius/body.jpg"
+  },
+  {
+    "id": "M15_Kian",
+    "name": "Kian",
+    "gender": "hombres",
+    "faceDetail": "/model-presets/M15_Kian/face-detail.jpg",
+    "portrait": "/model-presets/M15_Kian/portrait.webp",
+    "face": "/model-presets/M15_Kian/face.jpg",
+    "body": "/model-presets/M15_Kian/body.jpg"
+  }
+]

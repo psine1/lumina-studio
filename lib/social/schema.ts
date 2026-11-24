@@ -86,16 +86,20 @@ export const generationSettingsSchema = z.object({
   targetModelImage: localImage.max(2_000_000).nullable().default(null),
   modelViews: z.array(localImage.max(2_000_000)).max(4).default([]),
   modelDescription: z.string().max(700).default(""),
+  modelPresetId: z.string().max(100).nullable().optional(),
+  approvedFitting: z.object({ image: localImage.max(14_000_000), productId: z.string(), presetId: z.string() }).nullable().optional(),
   modeInstructions: z.string().max(1800).default(""),
   artReferences: z.array(z.object({ id: z.string(), name: z.string().max(120), role: z.enum(["style", "shot", "object", "model"]), image: localImage.max(2_000_000) })).max(6).default([]),
 }).refine(value => value.model !== "nano-banana-pro-flash" || (value.creativeMode === "new-model" ? new Set([...(value.targetModelImage ? [value.targetModelImage] : []), ...value.modelViews]).size : 0) + value.artReferences.length < 3, "Estas referencias requieren el modelo automático o Pro para reservar al menos una foto de la prenda.");
 export type GenerationSettings = z.infer<typeof generationSettingsSchema>;
+const generationTaskSchema = z.object({ stage: z.enum(["fitting", "campaign"]).optional(), taskId: z.string(), model: socialModelSchema, status: z.enum(["pending", "completed", "failed"]), failureReason: z.string().max(700).optional(), productReferenceCount: z.number().optional(), totalProductImages: z.number().optional() });
 export const projectSchema = z.object({
   sessionId: z.string().optional(),
   id: z.string(), brand: brandSchema, product: productSchema, concept: conceptSchema,
   composition: compositionSchema, createdAt: z.string(), updatedAt: z.string(),
   creativeBrief: z.string().max(1500).default(""),
   generationSettings: generationSettingsSchema.default({}),
-  generation: z.object({ taskId: z.string(), model: socialModelSchema, status: z.enum(["pending", "completed", "failed"]), failureReason: z.string().max(700).optional(), productReferenceCount: z.number().optional(), totalProductImages: z.number().optional() }).optional(),
+  generation: generationTaskSchema.optional(),
+  previousVersions: z.array(z.object({ composition: compositionSchema, generationSettings: generationSettingsSchema, generation: generationTaskSchema.optional(), updatedAt: z.string() })).max(3).optional(),
 });
 export type Project = z.infer<typeof projectSchema>;
