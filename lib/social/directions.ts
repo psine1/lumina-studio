@@ -1,6 +1,9 @@
 import type { GenerationSettings } from "./schema";
 
 export type ArtDirection = {
+  id?: string;
+  summary?: string;
+  recipe?: { scene: string; lighting: string; pose: string; camera: string; palette: string; details: string };
   name: string;
   instructions: string;
   approach: string;
@@ -12,7 +15,7 @@ export const SURREALISM_FASHION: ArtDirection = {
   name: "Surrealism fashion",
   approach: "Surrealism fashion",
   contentType: "Campaña editorial",
-  instructions: "Editorial de moda surrealista, cinematográfica y fotográfica, con tensión entre campo y ciudad. Atmósfera onírica, extraña y sofisticada: praderas nocturnas, jardines oscuros, caminos rurales y estacionamientos vacíos. Flash directo duro, sombras marcadas, fondos casi negros o cielos grises; grano analógico, contraste alto y desenfoque de movimiento selectivo, manteniendo la prenda nítida y legible. Paleta de rojo carmín, negro profundo, blanco hueso, verdes apagados y acentos azul noche. El rojo pertenece al entorno o a los objetos: conservar siempre el color real del producto. Una sola idea surrealista por imagen: un caballo escultórico rojo, una escala imposible, un objeto cotidiano fuera de contexto o una suspensión onírica. Elegir una escena por pieza, nunca un collage ni todas las ideas juntas. Gestos teatrales, poses abstractas/editoriales, torsiones y equilibrio inesperado, anatomía coherente; variar encuadres y puntos de vista según la prenda. La ropa es protagonista: preservar construcción, textura, silueta y detalles; no copiar los outfits de la referencia. Fotografía de campaña a sangre, sin texto ni logos nuevos. Mantener luz, tratamiento de color y clima compartidos entre piezas, variando escena y gesto.",
+  instructions: "Editorial de moda surrealista, cinematográfica y fotográfica, con tensión entre campo y ciudad. Atmósfera onírica, extraña y sofisticada: praderas nocturnas, jardines oscuros, caminos rurales y estacionamientos vacíos. Flash directo duro cercano al eje de cámara, sin relleno de belleza: misma fuente sobre piel, tela, suelo y objetos cercanos, con caída hacia el fondo. Piel sin quemar, brillo de tela controlado y sombras de contacto coherentes; ambiente oscuro con detalle o cielo gris. Grano analógico, contraste alto y desenfoque de movimiento selectivo, manteniendo la prenda nítida y legible. Paleta de rojo carmín, negro profundo, blanco hueso, verdes apagados y acentos azul noche. El rojo pertenece al entorno o a los objetos: conservar siempre el color real del producto. Una sola idea surrealista por imagen: un caballo escultórico rojo, una escala imposible, un objeto cotidiano fuera de contexto o una suspensión onírica. Elegir una escena por pieza, nunca un collage ni todas las ideas juntas. Gestos teatrales, poses abstractas/editoriales, torsiones y equilibrio inesperado, anatomía coherente; variar encuadres y puntos de vista según la prenda. La ropa es protagonista: preservar construcción, textura, silueta y detalles; no copiar los outfits de la referencia. Fotografía de campaña a sangre, sin texto ni logos nuevos. Mantener luz, tratamiento de color y clima compartidos entre piezas, variando escena y gesto.",
 };
 
 export const SOLAR_POETRY: ArtDirection = {
@@ -24,4 +27,3 @@ export const SOLAR_POETRY: ArtDirection = {
 
 // Built-ins are available even before local storage has been initialized.
 export const BUILT_IN_DIRECTIONS = [SURREALISM_FASHION, SOLAR_POETRY];
-export const SURREALISM_MODEL_INSTRUCTIONS = "Retain the same adult person, face, identity and body proportions from the primary product reference. Allow a new expressive editorial pose, abstract gesture and camera angle following the creative brief; do not lock the original pose. Keep plausible anatomy and preserve the exact garment construction, color and details. Do not change who is wearing the garment.";

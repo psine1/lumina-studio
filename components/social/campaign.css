@@ -208,3 +208,44 @@
 .fitting-sources figcaption { font-size:13px; padding:8px 0; color:#d8e6d3; }
 .session-review .fitting-check { display:flex; flex-direction:row; align-items:flex-start; gap:10px; font-size:14px; margin:12px 0; }
 .session-review .fitting-check input { width:18px; height:18px; flex-shrink:0; margin-top:2px; accent-color:#bdd8ad; }
+
+.garment-source-picker { margin:16px 0; padding:14px; border:1px solid #405748; border-radius:10px; }
+.garment-source-picker summary { cursor:pointer; font-size:14px; color:#d7e6d1; }
+.garment-source-picker p { font-size:14px; line-height:1.6; margin:12px 0; color:#bfd0c1; }
+.garment-source-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:12px; max-height:480px; overflow-y:auto; }
+.garment-source-grid label { display:flex; flex-direction:column; gap:8px; padding:8px; border:1px solid #405748; border-radius:8px; }
+.garment-source-grid img { width:100%; height:180px; object-fit:contain; background:#0c1712; }
+.garment-source-grid span { display:flex; align-items:flex-start; gap:8px; font-size:13px; }
+.garment-source-grid input { width:16px; height:16px; margin:2px 0; accent-color:#bdd8ad; }
+
+.generation-diagnostics { margin:18px 0; padding:16px; border:1px solid #405748; border-radius:10px; }
+.generation-diagnostics p { font-size:14px; line-height:1.6; color:#bfd0c1; margin:12px 0; }
+.generation-diagnostics details { margin-top:12px; }
+.generation-diagnostics summary { cursor:pointer; font-size:14px; }
+.generation-diagnostics figcaption { font-size:13px; padding:8px; }
+
+.native-character-panel, .edit-region-picker { margin:16px 0; padding:16px; border:1px solid #405748; border-radius:10px; }
+.native-character-panel summary, .edit-region-picker summary { cursor:pointer; font-size:14px; }
+.native-character-panel p, .edit-region-picker p { font-size:14px; line-height:1.6; color:#bfd0c1; margin:12px 0; }
+.native-character-panel button { margin:8px 8px 8px 0; }
+.native-identity-comparison { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.native-identity-comparison img { width:100%; max-height:360px; object-fit:contain; }
+.native-identity-comparison figcaption { font-size:14px; padding:8px; }
+.edit-region-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:12px 0; }
+.edit-region-fields label { font-size:14px; display:flex; flex-direction:column; gap:6px; }
+.edit-region-fields input { width:100%; padding:8px; background:#102018; color:#d7e6d1; border:1px solid #405748; border-radius:6px; }
+.model-picker-card small[data-identity-status="validated"] { color: #c7e9ae; }
+.garment-correction-controls { padding: 16px; margin: 16px 0; border: 1px solid #54725c; border-radius: 10px; }
+.garment-correction-controls > label { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; }
+.garment-correction-controls > .fitting-check { flex-direction: row; align-items: flex-start; }
+.garment-correction-controls .fitting-check input { flex-shrink: 0; width: 18px; height: 18px; }
+.generation-action-reason { padding: 14px 16px; margin: 16px 0; border: 1px solid #54725c; border-radius: 10px; background: #182c21; }
+.generation-action-reason p { margin: 0 0 12px; font-size: 14px; line-height: 1.6; }
+.generation-action-reason p:last-child { margin-bottom: 0; }
+.native-approved-identity { display: flex; gap: 14px; align-items: flex-start; padding: 14px; margin: 14px 0; border: 1px solid #607f5a; border-radius: 10px; background: #1d3224; }
+.native-approved-identity > img { width: 86px; height: 120px; object-fit: contain; flex-shrink: 0; background: #102018; border-radius: 6px; }
+.native-approved-identity strong { font-size: 15px; }
+.native-identity-comparison { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.native-character-panel .native-identity-confirmation { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; margin: 14px 0; font-size: 14px; }
+.native-identity-confirmation input { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; }
+@media (max-width: 600px) { .native-identity-comparison { grid-template-columns: 1fr; } }

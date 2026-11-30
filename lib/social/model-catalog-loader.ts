@@ -1,16 +1,12 @@
-﻿import catalog from "./model-catalog.json";
-import { prepareModelPhoto } from "./model-photo";
+import catalog from "./model-catalog.json";
 import { modelPresetSettings } from "./generation";
+import { sceneSettings } from "./scene-generation";
 import type { GenerationSettings } from "./schema";
 
-/** Refresh saved presets too, so existing pieces receive the current identity assets. */
-export async function loadCatalogModel(settings: GenerationSettings, presetId: string): Promise<GenerationSettings> {
-  const person = catalog.find(entry => entry.id === presetId);
-  if (!person) throw new Error("El personaje guardado ya no existe en la biblioteca. Seleccioná otro modelo.");
-  const images = await Promise.all([person.faceDetail, person.face, person.body].map(async url => {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error("No se pudieron cargar las referencias del modelo. No se inició la generación.");
-    return prepareModelPhoto(new File([await response.blob()], "turnaround.jpg", { type: "image/jpeg" }));
-  }));
-  return modelPresetSettings(settings, images, person.name, person.id);
+/** Loading a preset reads originals; no training, generated identities or approval state. */
+export async function loadCatalogModel(settings: GenerationSettings, presetId: string, options: { reuseValidatedIdentity?: boolean } = {}): Promise<GenerationSettings> {
+  const person = catalog.find(person => person.id === presetId);
+  if (!person) throw new Error("El preset ya no existe en la biblioteca. Elegí otra persona.");
+  if (options.reuseValidatedIdentity === false && settings.modelPresetId === presetId) return sceneSettings(settings);
+  return sceneSettings(modelPresetSettings(settings, [person.faceDetail, person.face, person.body], person.name, person.id));
 }

@@ -1,30 +1,59 @@
-# Biblioteca de modelos
+# Presets y composici贸n directa
 
-Las referencias de identidad de cada preset deben salir siempre de `modelos/{mujeres,hombres}/{persona}/TURNAROUNDS/`: usar juntos `*_face_turnaround.png` y `*_body_turnaround.png` de la misma persona. No reemplazar esas referencias por im谩genes de FOTOS ni por fichas. FOTOS solo aporta el retrato de presentaci贸n del selector.
+Actualizado: 30/11/2026. El flujo activo usa `preset-scene-v1`.
 
-Despu茅s de agregar o actualizar personas, ejecutar `node scripts/sync-model-presets.mjs`. El comando genera el cat谩logo y las im谩genes optimizadas en public/model-presets. Si falta una referencia, falla para evitar presets incompletos.
+## Fuentes de verdad
 
-La selecci贸n aplica ambas referencias a la sesi贸n; no inicia una generaci贸n ni consume cr茅ditos. La biblioteca se comparte entre el armado de campa帽a y los controles de generaci贸n.
+Los presets se extraen de `modelos/{mujeres,hombres}/{persona}/TURNAROUNDS`. El cat谩logo contiene 13 personas y se actualiza con `node scripts/sync-model-presets.mjs`. Las fotos de FOTOS no se usan para generar identidad.
 
-Se incluye un recorte frontal del primer panel del turnaround de rostro como referencia principal, seguido de las planchas de rostro y cuerpo. Al regenerar se recargan los archivos del personaje guardado, incluso para piezas existentes con modelPresetId. Se env?an todas las vistas de Shopify que admita el modelo despu?s de reservar las referencias de identidad y arte; no se aplica un tope adicional de cuatro fotos. No se garantiza identidad exacta sin validar el resultado.
+Cada composici贸n con una persona usa el rostro frontal original, el cuerpo frontal y el turnaround corporal del preset. La cara frontal es la 煤nica autoridad facial; las cabezas de las referencias corporales se ocultan. Los archivos originales se transportan y verifican contra el manifiesto: el rostro se sube sin cambiar sus bytes.
 
+El preset seleccionado define el rostro, pelo, detalles de piel, complexi贸n y proporciones. No se adopta la persona de Shopify ni una prueba generada, entrenamiento nativo o vestuario aprobado de una versi贸n anterior.
 
-## Transferencia estricta en dos pasos
+## Recorrido
 
-Con un personaje de biblioteca seleccionado, el servidor usa Nano Banana Pro a 2K. Cada paso requiere una acci?n expl?cita y consume cr閐itos por separado.
+1. Seleccionar prendas de Shopify.
+2. Elegir un preset, o 芦Solo la prenda禄.
+3. Elegir una direcci贸n de arte o crear una nueva.
+4. Generar directamente la primera composici贸n con esa direcci贸n.
+5. Ajustar las im谩genes creadas y descargar la campa帽a.
 
-1. Prueba de vestuario: solo referencias de cara/cuerpo del preset y fotos originales de Shopify, fondo neutro y luz uniforme. Se excluyen brief de campa馻 y referencias de arte.
-2. Revisi?n: confirmar rostro, proporciones del cuerpo y fidelidad de la prenda. La aplicaci?n guarda la prueba aprobada asociada al ID de personaje y al ID del producto.
-3. Escena: la prueba aprobada va como primera referencia. Se conserva persona, vestuario y pose; el brief se limita al ambiente y la luz. Cambiar personaje o producto invalida la asociaci?n y exige otra prueba.
+No hay pruebas de vestuario, entrenamientos, confirmaci贸n previa de referencias ni aprobaci贸n de la primera imagen para continuar. El batch crea las composiciones pendientes y permite abrir cualquier pieza. La descarga no exige marcar una aprobaci贸n.
 
-Las pruebas no se aprueban como campa馻s finales ni se generan escenas autom?ticamente. No se lanza batch si hay pruebas de vestuario pendientes. Esto impone fuentes y revisi?n, no garantiza reproducci?n visual perfecta: Magnific sigue siendo un generador y todo resultado debe revisarse.
+## Ropa de Shopify
 
+Por defecto se usa 煤nicamente la foto principal elegida. Las vistas adicionales se seleccionan expl铆citamente y deben mostrar la misma prenda y el mismo color.
 
-## Ajustes incrementales y recuperaci?n
+Antes del env铆o, la preparaci贸n local usa el modelo SelfieMulticlass de MediaPipe para separar ropa de piel, rostro, pelo y fondo. Conserva los colores muestreados de los p铆xeles de ropa, sin inventar textura ni cambiar su paleta. Una foto de producto sin persona detectada puede conservarse completa. Las referencias resultantes se congelan como PNG para esa solicitud; los originales no se sobrescriben.
 
-Si hay una imagen generada y un texto de ajuste, se env?a esa imagen actual como primera referencia (`editSource`), sin repetir el brief inicial ni las referencias de arte. Las im?genes del preset y Shopify solo act?an como restricciones de identidad y construcci?n. Se conserva la etapa actual (prueba o campa馻), con Nano Banana Pro a 2K. El servidor rechaza referencias de ajuste asociadas a otro producto o personaje.
+La segmentaci贸n no es un parser de cada prenda individual: una foto con varias prendas puede conservar m谩s de una. El nombre del producto gu铆a qu茅 transferir; una foto centrada en la prenda o de producto aporta evidencia m谩s clara. Transparencias, accesorios y bordes complejos requieren evaluar resultados reales.
 
-Antes de iniciar otra generaci髇 se guarda una instant?nea de composici?n, configuraci?n y tarea. Se conservan hasta tres versiones anteriores en el proyecto y la campa馻. Recuperar una versi髇 es local, no inicia ninguna tarea ni usa cr閐itos. Estas protecciones evitan perder el punto de partida, pero una edici?n generativa a?n puede introducir desviaciones que requieren revisi?n.
+El servidor exige la preparaci贸n de todas las fuentes, valida roles, 铆ndices y huellas, protege el rostro original y comprueba los originales locales antes de subir derivados. Una preparaci贸n fallida se detiene sin iniciar una tarea paga; no hay un fallback que env铆e a la persona completa de Shopify.
 
+## Direcci贸n de arte
 
-Los pedidos expl韈itos de expresi髇, sonrisa, mirada, gestos, pose, acci髇 o 醤gulo de c醡ara se permiten tanto en la escena como en ajustes incrementales. Se conservan identidad, proporciones anat髆icas y construcci髇 de la prenda; la articulaci髇, perspectiva y los pliegues pueden adaptarse al movimiento. Sin pedido expl韈ito se conserva la interpretaci髇 actual.
+La direcci贸n controla escena, pose, expresi贸n, c谩mara, iluminaci贸n y objetos. Rostro/cuerpo y vestuario siguen sus fuentes separadas. El generador recibe un maestro breve con esas prioridades y crea la fotograf铆a integrada; no se pega un recorte de la modelo sobre un fondo.
+
+芦Nueva direcci贸n de arte禄 permite guardar nombre, escena, luz, pose, encuadre, paleta del entorno y detalles. La receta se guarda en la biblioteca local y se puede reutilizar. El usuario no edita el prompt t茅cnico completo. Las nuevas direcciones no almacenan ni adoptan el casting de otra campa帽a.
+
+## Ajustes
+
+芦Pedir un ajuste禄 parte de la imagen actual. Puede cambiar pose, expresi贸n, mirada, fondo, encuadre, luz u objetos conservando las fuentes del preset y la prenda. El brief original no se vuelve a ejecutar en cada ajuste. Una nueva composici贸n s铆 vuelve a usar la direcci贸n completa.
+
+La zona opcional limita un ajuste y conserva los p铆xeles exteriores. Para cambios generales de pose o encuadre hay que quitar esa zona. Las versiones anteriores y sus configuraciones siguen recuperables.
+
+## Archivos de visi贸n locales
+
+`node scripts/setup-scene-vision.mjs` instala en `public/vision` los modelos oficiales y el WASM de la versi贸n instalada de MediaPipe. El manifiesto guarda fuentes, tama帽os y SHA-256. La preparaci贸n carga esos archivos desde la propia app; no manda fotograf铆as a Google ni crea tareas de Magnific.
+
+## Tareas y compatibilidad
+
+Una generaci贸n o ajuste expl铆cito hace un solo POST pago, sin reintentos ni reparaciones autom谩ticas. El identificador deduplica solicitudes repetidas. Consultar una tarea enviada nunca inicia otra generaci贸n.
+
+Las campa帽as, im谩genes, capas y solicitudes antiguas siguen siendo legibles. Las pruebas antiguas no se convierten en una nueva identidad ni bloquean la generaci贸n directa. El c贸digo de composici贸n por recorte se conserva exclusivamente para recuperar tareas hist贸ricas; las solicitudes nuevas no lo utilizan.
+
+## Verificaci贸n y l铆mites
+
+Las pruebas cubren los 13 presets, originales y huellas, separaci贸n de fuentes, m谩scara de ropa, env铆o directo con direcci贸n, edici贸n incremental, ausencia de aprobaciones, cola independiente, idempotencia, historial y persistencia de direcciones. El proveedor y la inferencia visual se sustituyen por adaptadores en las pruebas.
+
+Los modelos locales, sus sumas de comprobaci贸n y las categor铆as del segmentador se verificaron. La inferencia real en navegador y la fidelidad de una salida real siguen pendientes: la herramienta de navegador requiere Node 22.22 o posterior y el entorno tiene 22.18. Una referencia correcta y un prompt no garantizan reproducci贸n facial id茅ntica por parte de un generador.

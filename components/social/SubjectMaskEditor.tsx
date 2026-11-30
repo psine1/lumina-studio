@@ -9,9 +9,9 @@ import { EditHistory } from "@/lib/social/history";
 import { CanvasViewport } from "./CanvasViewport";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-type Props = { open?: boolean; onOpenChange?: (open: boolean) => void; controls?: boolean; composition: Composition; brand: Brand; onChange: (patch: Partial<Composition>) => void; onError: (message: string) => void };
+type Props = { sourceImage?: string; sourceMask?: string; onSaveMask?: (mask: string) => void; open?: boolean; onOpenChange?: (open: boolean) => void; controls?: boolean; composition: Composition; brand: Brand; onChange: (patch: Partial<Composition>) => void; onError: (message: string) => void };
 type View = "overlay" | "mask" | "cutout";
-export function SubjectMaskEditor({ open: controlledOpen, onOpenChange, controls = true, composition, brand, onChange, onError }: Props) {
+export function SubjectMaskEditor({ sourceImage, sourceMask, onSaveMask, open: controlledOpen, onOpenChange, controls = true, composition, brand, onChange, onError }: Props) {
   const [localOpen, setLocalOpen] = useState(false), [busy, setBusy] = useState(false), [ready, setReady] = useState(false);
   const open = controlledOpen ?? localOpen;
   const [erase, setErase] = useState(false), [size, setSize] = useState(35), [hardness, setHardness] = useState(75);
@@ -26,7 +26,7 @@ export function SubjectMaskEditor({ open: controlledOpen, onOpenChange, controls
   const overlay = useRef<HTMLCanvasElement | null>(null);
   const sourceKey = useRef("");
   const dragging = useRef<{ x: number; y: number } | null>(null);
-  const valid = hasSubjectMask(composition);
+  const valid = sourceImage ? !!sourceMask : hasSubjectMask(composition);
   const setOpen = (value: boolean) => { setReady(false); setCursor(null); setLocalOpen(value); onOpenChange?.(value); };
   const redraw = useCallback(() => {
     const canvas = preview.current, source = photo.current, selection = mask.current;
@@ -56,11 +56,12 @@ export function SubjectMaskEditor({ open: controlledOpen, onOpenChange, controls
     let cancelled = false;
     async function prepare() {
       const source = document.createElement("canvas");
-      await renderComposition(source, { ...composition, layers: [], text: "", logoVisible: false, subjectMask: null }, brand);
+      if (sourceImage) { const image = new Image(); image.src = sourceImage; await image.decode(); source.width = image.naturalWidth; source.height = image.naturalHeight; source.getContext("2d")!.drawImage(image, 0, 0); }
+      else await renderComposition(source, { ...composition, layers: [], text: "", logoVisible: false, subjectMask: null }, brand);
       const selection = document.createElement("canvas"); selection.width = source.width; selection.height = source.height;
-      if (valid) { const image = new Image(); image.src = composition.subjectMask!; await image.decode(); selection.getContext("2d")!.drawImage(image, 0, 0, source.width, source.height); }
+      if (valid) { const image = new Image(); image.src = (sourceImage ? sourceMask : composition.subjectMask)!; await image.decode(); selection.getContext("2d")!.drawImage(image, 0, 0, source.width, source.height); }
       if (cancelled || !preview.current) return;
-      sourceKey.current = subjectMaskKey(composition); photo.current = source; mask.current = selection;
+      sourceKey.current = sourceImage || subjectMaskKey(composition); photo.current = source; mask.current = selection;
       preview.current.width = source.width; preview.current.height = source.height; setDimensions({ width: source.width, height: source.height });
       const data = selection.getContext("2d")!.getImageData(0, 0, source.width, source.height);
       history.reset(data); setHasPixels(data.data.some((value, index) => index % 4 === 3 && value > 0)); setReady(true); redraw();
@@ -120,14 +121,16 @@ export function SubjectMaskEditor({ open: controlledOpen, onOpenChange, controls
   }
   function save() {
     if (!mask.current || !hasPixels) return;
-    if (sourceKey.current !== subjectMaskKey(composition)) { onError("La imagen cambió mientras editabas. Cerrá y volvé a abrir el recorte para trabajar sobre el resultado actual."); return; }
-    onChange({ subjectMask: mask.current.toDataURL("image/png"), subjectMaskKey: sourceKey.current }); setOpen(false);
+    if (sourceKey.current !== (sourceImage || subjectMaskKey(composition))) { onError("La imagen cambió mientras editabas. Cerrá y volvé a abrir el recorte para trabajar sobre el resultado actual."); return; }
+    if (sourceImage) onSaveMask?.(mask.current.toDataURL("image/png"));
+    else onChange({ subjectMask: mask.current.toDataURL("image/png"), subjectMaskKey: sourceKey.current });
+    setOpen(false);
   }
   return <>{controls && <section className="subject-mask-controls"><strong>Capas y profundidad</strong><p>{valid ? "Recorte listo. Elegí qué elementos quedan detrás del sujeto." : "Prepará el recorte para colocar texto o imágenes detrás del sujeto."}</p><button type="button" onClick={() => setOpen(true)}><Scissors size={15} />{valid ? "Ajustar recorte" : "Recortar sujeto"}</button></section>}
     <Dialog open={open} onOpenChange={(value) => { if (!busy) setOpen(value); }}><DialogContent className="subject-mask-dialog mask-refine-dialog" showCloseButton={!busy} onKeyDown={(event) => {
       if (busy || (!event.ctrlKey && !event.metaKey) || (event.target as Element).matches("textarea, input:not([type=range])")) return;
       if (["z", "y"].includes(event.key.toLowerCase())) { event.preventDefault(); event.stopPropagation(); finishPaint(); restore(event.shiftKey || event.key.toLowerCase() === "y" ? "redo" : "undo"); }
-    }}><DialogHeader><DialogTitle>Recortar sujeto</DialogTitle><DialogDescription>Detectá la persona, acercate a los bordes y corregí con el pincel. El blanco de la máscara queda delante de las capas.</DialogDescription></DialogHeader>
+    }}><DialogHeader><DialogTitle>{sourceImage ? "Proteger persona y vestuario" : "Recortar sujeto"}</DialogTitle><DialogDescription>{sourceImage ? "Detectá el sujeto e incluí todo el pelo, rostro, cuerpo y vestido. Revisá los bordes antes de guardar: estos píxeles se conservan al generar el fondo." : "Detectá la persona, acercate a los bordes y corregí con el pincel. El blanco de la máscara queda delante de las capas."}</DialogDescription></DialogHeader>
       <div className="mask-refine-workspace">
         <div className="mask-refine-viewport"><CanvasViewport width={dimensions.width} height={dimensions.height} allowExpand={false} selectionLabel="Pincel de corrección" toolbarActions={<div className="mask-view-modes" role="group" aria-label="Vista del recorte">{([{ id: "overlay", label: "Superposición", icon: Eye }, { id: "mask", label: "Máscara", icon: Layers3 }, { id: "cutout", label: "Recorte", icon: ImageIcon }] as const).map(({ id, label, icon: Icon }) => <button type="button" key={id} aria-pressed={view === id} disabled={busy} onClick={() => setView(id)}><Icon size={14} />{label}</button>)}</div>}><div className="mask-paint-surface" style={{ width: dimensions.width, height: dimensions.height }}><canvas ref={preview} className="subject-mask-canvas" onPointerDown={(event) => paint(event, true)} onPointerMove={(event) => { paint(event); if (!dragging.current) { const bounds = event.currentTarget.getBoundingClientRect(); setCursor({ x: (event.clientX - bounds.left) * dimensions.width / bounds.width, y: (event.clientY - bounds.top) * dimensions.height / bounds.height }); } }} onPointerLeave={() => { if (!dragging.current) setCursor(null); }} onPointerUp={finishPaint} onPointerCancel={finishPaint} onLostPointerCapture={finishPaint} />{cursor && ready && !busy && <i className="mask-brush-cursor" style={{ left: cursor.x - size / 2, top: cursor.y - size / 2, width: size, height: size }} aria-hidden="true" />}</div></CanvasViewport></div>
         <aside className="mask-refine-tools">

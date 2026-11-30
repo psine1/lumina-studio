@@ -1,5 +1,7 @@
+import { readVerifiedModelAsset } from "@/lib/social/model-assets";
 import { getModel } from "@/lib/magnific/models";
-import type { MagnificTask } from "@/types/generation";
+import type { MagnificTask, PreparedGenerationRequest } from "@/types/generation";
+import type { ValidatedSceneReferences } from "@/lib/social/scene-references";
 
 const API_ORIGIN = "https://api.magnific.com";
 type MagnificErrorShape = { message?: string; error?: string; detail?: string; invalid_params?: { name?: string; reason?: string }[] };
@@ -17,7 +19,7 @@ function apiKey() {
   return key;
 }
 
-async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+export async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_ORIGIN}${path}`, {
     ...init,
     headers: {
@@ -49,8 +51,17 @@ function decodeImageDataUrl(value: string) {
   return { mimeType: match[1].toLowerCase(), bytes: bytes.buffer };
 }
 
-async function prepareImages(values: string[]): Promise<PreparedImage[]> {
-  const prepared = values.map((value) => ({ value, decoded: decodeImageDataUrl(value) }));
+export async function prepareImages(values: string[], assetBaseUrl?: string, modelAssets?: Record<string, string>, sceneReferences?: ValidatedSceneReferences): Promise<PreparedImage[]> {
+  if (sceneReferences?.audit.faceMasterReference && sceneReferences.images[sceneReferences.audit.faceMasterReference - 1]) throw new Error("El original facial del preset no admite reemplazos.");
+  const prepared = await Promise.all(values.map(async (value, index) => {
+    const replacement = sceneReferences?.images[index];
+    if (value.startsWith("/")) {
+      if (!assetBaseUrl) throw new Error("Falta el origen de los originales del preset.");
+      const original = await readVerifiedModelAsset(value, assetBaseUrl, modelAssets);
+      return { value, decoded: replacement ? decodeImageDataUrl(replacement) : original };
+    }
+    return { value, decoded: decodeImageDataUrl(replacement || value) };
+  }));
   const local = prepared.filter((item) => item.decoded);
   const remote = (url: string): PreparedImage => {
     const path = url.split("?")[0].toLowerCase();
@@ -105,10 +116,38 @@ function dimensionsForRatio(ratio: string, max = 1440) {
   return { width: Math.round(longSide * widthRatio / heightRatio), height: longSide };
 }
 
-export async function generateImage(input: { model: string; prompt: string; aspectRatio?: string; resolution?: string; seed?: number; promptEnhancement?: boolean; referenceImages?: string[]; referenceLabels?: string[] }) {
+type ImageInput = { model: string; prompt: string; aspectRatio?: string; resolution?: string; seed?: number; promptEnhancement?: boolean; referenceImages?: string[]; referenceLabels?: string[]; assetBaseUrl?: string; modelAssets?: Record<string, string>; preparedReferences?: ValidatedSceneReferences };
+
+export class MagnificRequestError extends Error {}
+
+function validateNanoInput(input: ImageInput) {
+  if (input.prompt.trim().length < 2 || input.prompt.length > 12000) throw new MagnificRequestError("El prompt de Nano Banana debe tener entre 2 y 12.000 caracteres. Revisá la dirección y las referencias antes de generar; no se enviaron imágenes al proveedor.");
+  if ((input.referenceImages?.length || 0) > 14) throw new MagnificRequestError("Nano Banana admite hasta 14 referencias. No se enviaron imágenes al proveedor.");
+  if (input.referenceLabels && input.referenceLabels.length !== (input.referenceImages?.length || 0)) throw new MagnificRequestError("Los roles de rostro, cuerpo, prenda y arte no coinciden con las referencias. No se inició una generación.");
+}
+
+function nanoRequest(input: ImageInput, references: PreparedImage[]): PreparedGenerationRequest {
+  validateNanoInput(input);
+  const model = getModel(input.model);
+  if (!model || !["nano-banana-pro", "nano-banana-pro-flash"].includes(model.id)) throw new Error("UNSUPPORTED_MODEL");
+  return { ...(input.preparedReferences ? { referencePreparation: input.preparedReferences.audit } : {}), endpoint: model.endpoint, body: {
+    prompt: input.prompt, aspect_ratio: input.aspectRatio ?? "1:1",
+    resolution: input.resolution ?? (model.id === "nano-banana-pro" ? "2K" : "1K"),
+    reference_images: references.map((image, index) => nanoReference(image, index, input.referenceLabels?.[index])),
+    ...(model.id === "nano-banana-pro-flash" ? { use_google_search_tool: false } : {}),
+  } };
+}
+
+export async function previewImageRequest(input: ImageInput): Promise<PreparedGenerationRequest> {
+  validateNanoInput(input);
+  return nanoRequest(input, await prepareImages(input.referenceImages ?? [], input.assetBaseUrl, input.modelAssets, input.preparedReferences));
+}
+
+export async function generateImage(input: ImageInput) {
   const model = getModel(input.model);
   if (!model || !model.modes.includes("image")) throw new Error("UNSUPPORTED_MODEL");
-  const references = await prepareImages(input.referenceImages ?? []);
+  if (model.id === "nano-banana-pro" || model.id === "nano-banana-pro-flash") validateNanoInput(input);
+  const references = await prepareImages(input.referenceImages ?? [], input.assetBaseUrl, input.modelAssets, input.preparedReferences);
   if (model.id === "mystic") {
     return request(model.endpoint, {
       method: "POST",
@@ -124,16 +163,9 @@ export async function generateImage(input: { model: string; prompt: string; aspe
     });
   }
   if (model.id === "nano-banana-pro" || model.id === "nano-banana-pro-flash") {
-    return request(model.endpoint, {
-      method: "POST",
-      body: JSON.stringify({
-        prompt: input.prompt,
-        aspect_ratio: input.aspectRatio ?? "1:1",
-        resolution: input.resolution ?? (model.id === "nano-banana-pro" ? "2K" : "1K"),
-        ...(references.length ? { reference_images: references.map((image, index) => nanoReference(image, index, input.referenceLabels?.[index])) } : {}),
-        ...(model.id === "nano-banana-pro-flash" ? { use_google_search_tool: false } : {}),
-      }),
-    });
+    const requestPreview = nanoRequest(input, references);
+    const result = await request(requestPreview.endpoint, { method: "POST", body: JSON.stringify(requestPreview.body) });
+    return { ...result, requestPreview };
   }
   if (model.id === "seedream-4-5") {
     return request(model.endpoint, {
@@ -189,6 +221,7 @@ export async function generateImage(input: { model: string; prompt: string; aspe
 export async function editImage(input: { model: string; prompt: string; image: string; aspectRatio?: string; resolution?: string; seed?: number; promptEnhancement?: boolean }) {
   const model = getModel(input.model);
   if (!model || !model.modes.includes("edit")) throw new Error("UNSUPPORTED_MODEL");
+  if (model.id === "nano-banana-pro" || model.id === "nano-banana-pro-flash") validateNanoInput({ ...input, referenceImages: [input.image] });
   const [image] = await prepareImages([input.image]);
   if (model.id === "nano-banana-pro" || model.id === "nano-banana-pro-flash") {
     return request(model.endpoint, {
@@ -247,10 +280,11 @@ export async function generateVideo(input: { model: string; prompt: string; aspe
   });
 }
 
-export async function getGenerationStatus(modelId: string, taskId: string) {
+export async function getGenerationStatus(modelId: string, taskId: string, options: { fresh?: boolean } = {}) {
   const model = getModel(modelId);
   if (!model) throw new Error("UNSUPPORTED_MODEL");
-  return request(model.statusEndpoint.replace("{taskId}", encodeURIComponent(taskId)));
+  const path = model.statusEndpoint.replace("{taskId}", encodeURIComponent(taskId));
+  return request(options.fresh ? path + (path.includes("?") ? "&" : "?") + "_result=" + Date.now() : path, options.fresh ? { headers: { "Cache-Control": "no-cache, no-store", Pragma: "no-cache" } } : undefined);
 }
 
 export function normalizeGenerationStatus(status?: string) {

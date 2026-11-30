@@ -3,117 +3,624 @@
     "id": "F01_Lucia",
     "name": "Lucia",
     "gender": "mujeres",
-    "faceDetail": "/model-presets/F01_Lucia/face-detail.jpg",
+    "training": [
+      {
+        "path": "/model-presets/F01_Lucia/training-face-0.png",
+        "sha256": "d073304c45e5deffd20bde294166e67e5c4b917ee9297899be81f7c5b2a08878"
+      },
+      {
+        "path": "/model-presets/F01_Lucia/training-face-1.png",
+        "sha256": "53ef99437b7fcf3d4bbd8e2903411eb96cf652c0a4e5d18b2c5d835d40585769"
+      },
+      {
+        "path": "/model-presets/F01_Lucia/training-face-2.png",
+        "sha256": "35285b561b1b42ebb13b2ea6536978c4f4b6899e5c629444633f5da632e78e76"
+      },
+      {
+        "path": "/model-presets/F01_Lucia/training-face-3.png",
+        "sha256": "400f460c0f77d71c5955c2a35a82d8fa35d14f645d8a6ce275c4bb44db5730d3"
+      },
+      {
+        "path": "/model-presets/F01_Lucia/training-body-0.png",
+        "sha256": "283b49aada1cddba6dfaabad28349cf1713b7764436c08a228ae7ee6b3a3ec88"
+      },
+      {
+        "path": "/model-presets/F01_Lucia/training-body-1.png",
+        "sha256": "e1eb0a595462cac01f29e644d4f08aba491921eaf245304922629a3b63bcb65e"
+      },
+      {
+        "path": "/model-presets/F01_Lucia/training-body-2.png",
+        "sha256": "7d166b911892669d224e30e5f586a922fd19f040caef28f74f0d0f880b282337"
+      },
+      {
+        "path": "/model-presets/F01_Lucia/training-body-3.png",
+        "sha256": "732b9dba354f1a41a1587dda76d69d6408e6198b3d784e96077dd49637920b3e"
+      }
+    ],
+    "assetHashes": {
+      "face": "873774089d7e8fbc851ff4d55a497ac1e5de3470244120941af35be9d903918b",
+      "body": "dfe8e468ec0a628df047d3986e64f6d28b8fc4957ce5e8d778cfc8e2e0ff447c",
+      "faceDetail": "d073304c45e5deffd20bde294166e67e5c4b917ee9297899be81f7c5b2a08878"
+    },
+    "faceDetail": "/model-presets/F01_Lucia/face-detail.png",
     "portrait": "/model-presets/F01_Lucia/portrait.webp",
-    "face": "/model-presets/F01_Lucia/face.jpg",
-    "body": "/model-presets/F01_Lucia/body.jpg"
+    "face": "/model-presets/F01_Lucia/original-face.png",
+    "body": "/model-presets/F01_Lucia/original-body.png"
   },
   {
     "id": "F02_Aiko",
     "name": "Aiko",
     "gender": "mujeres",
-    "faceDetail": "/model-presets/F02_Aiko/face-detail.jpg",
+    "training": [
+      {
+        "path": "/model-presets/F02_Aiko/training-face-0.png",
+        "sha256": "fdebc7294cc74dd38d99a4a092028a71de9e58c055c36e87bcc5bee8b93ad588"
+      },
+      {
+        "path": "/model-presets/F02_Aiko/training-face-1.png",
+        "sha256": "a52b4eaa8191c628918608671eb00e0454f1c2f64032c5bbc49e19f8cb7c7786"
+      },
+      {
+        "path": "/model-presets/F02_Aiko/training-face-2.png",
+        "sha256": "bd5284aeeaa676be157b60cb425426d6cb6a10cdeb477ca9a758e8bf88d8dc24"
+      },
+      {
+        "path": "/model-presets/F02_Aiko/training-face-3.png",
+        "sha256": "abb8aaccb55d8f6744e78417312a84b379a440517023b3eaf7d5371075367992"
+      },
+      {
+        "path": "/model-presets/F02_Aiko/training-body-0.png",
+        "sha256": "b88d86c96856f83c7df3212d797e25834a9a110a6dfd99db4b672b1db8bd6afb"
+      },
+      {
+        "path": "/model-presets/F02_Aiko/training-body-1.png",
+        "sha256": "34cba44d86103a417343856f5c42b3283c0448dbc931bb71a2121fa3a4a114cd"
+      },
+      {
+        "path": "/model-presets/F02_Aiko/training-body-2.png",
+        "sha256": "a01d491cbd4c02c9e93b35ce880f6f923c66a1b2325b592b447b270810b85f76"
+      },
+      {
+        "path": "/model-presets/F02_Aiko/training-body-3.png",
+        "sha256": "72546a3da5bc0f83da78b4d95b3d002bb9373dee6706e160b18809bf22bc1f89"
+      }
+    ],
+    "assetHashes": {
+      "face": "860c9306f23542c96d756aa3bee29cfbab2837752b6110515a0fff9a4241e271",
+      "body": "9fe6698d81f6435012406ede1320d9932a75cba813819f364de29c1e8ac346b9",
+      "faceDetail": "fdebc7294cc74dd38d99a4a092028a71de9e58c055c36e87bcc5bee8b93ad588"
+    },
+    "faceDetail": "/model-presets/F02_Aiko/face-detail.png",
     "portrait": "/model-presets/F02_Aiko/portrait.webp",
-    "face": "/model-presets/F02_Aiko/face.jpg",
-    "body": "/model-presets/F02_Aiko/body.jpg"
+    "face": "/model-presets/F02_Aiko/original-face.png",
+    "body": "/model-presets/F02_Aiko/original-body.png"
   },
   {
     "id": "F05_Ingrid",
     "name": "Ingrid",
     "gender": "mujeres",
-    "faceDetail": "/model-presets/F05_Ingrid/face-detail.jpg",
+    "training": [
+      {
+        "path": "/model-presets/F05_Ingrid/training-face-0.png",
+        "sha256": "ee2883aa22af1846c1f474f6864cefdcd74c1d72a933fe903a6893a0e74e5f75"
+      },
+      {
+        "path": "/model-presets/F05_Ingrid/training-face-1.png",
+        "sha256": "32802a2fa192d59d6fb95d276659842b39d5a92e503116e062752ac1ff0a9a57"
+      },
+      {
+        "path": "/model-presets/F05_Ingrid/training-face-2.png",
+        "sha256": "3d5dd9a7bd4f6e43c48d3ee30021552b395844a7fc6743a5dc27c13a8122fa25"
+      },
+      {
+        "path": "/model-presets/F05_Ingrid/training-face-3.png",
+        "sha256": "3452b188d45af15a24b20f316da901f245c6bfb2f0da33fd813047425d140958"
+      },
+      {
+        "path": "/model-presets/F05_Ingrid/training-body-0.png",
+        "sha256": "f44a1f1d29838ee116222ae411ee2530d26360e4ffc840db1c4cde0e6cd7ece4"
+      },
+      {
+        "path": "/model-presets/F05_Ingrid/training-body-1.png",
+        "sha256": "fbfd8881ff6b866076e2c09f89e0474585dd129f45afb2425124ebcb4498b2c0"
+      },
+      {
+        "path": "/model-presets/F05_Ingrid/training-body-2.png",
+        "sha256": "d828a277178901c85ea89a412364c8d294faa5450d719391b75838ea626ec6f2"
+      },
+      {
+        "path": "/model-presets/F05_Ingrid/training-body-3.png",
+        "sha256": "66f7e757ddd8d39dd21da45ac0053ae8d974e3903c91149fa8de2ab154d6ef54"
+      }
+    ],
+    "assetHashes": {
+      "face": "c16f9ab1704c9e13c9619c32d962cd778a9b987dc667cdc7c2c80550012ecfd5",
+      "body": "744d6f3e8d64ffe8da710aa4ba557ad2b0046a76acfa608752b7baa971c6317f",
+      "faceDetail": "ee2883aa22af1846c1f474f6864cefdcd74c1d72a933fe903a6893a0e74e5f75"
+    },
+    "faceDetail": "/model-presets/F05_Ingrid/face-detail.png",
     "portrait": "/model-presets/F05_Ingrid/portrait.webp",
-    "face": "/model-presets/F05_Ingrid/face.jpg",
-    "body": "/model-presets/F05_Ingrid/body.jpg"
+    "face": "/model-presets/F05_Ingrid/original-face.png",
+    "body": "/model-presets/F05_Ingrid/original-body.png"
   },
   {
     "id": "F08_Leila",
     "name": "Leila",
     "gender": "mujeres",
-    "faceDetail": "/model-presets/F08_Leila/face-detail.jpg",
+    "training": [
+      {
+        "path": "/model-presets/F08_Leila/training-face-0.png",
+        "sha256": "7372ad1a825c061078dae17780e1f2f5dff4ae63391e1e346100e35bc359ba4f"
+      },
+      {
+        "path": "/model-presets/F08_Leila/training-face-1.png",
+        "sha256": "0df2394430c35f6792b3cf10ed0a21651f516a2195a69535598c0a65ac3b8a62"
+      },
+      {
+        "path": "/model-presets/F08_Leila/training-face-2.png",
+        "sha256": "bc5afbb472177b45c4af40783eb6b0a488c8fd3c11d51d6525e27a5162cd1e2f"
+      },
+      {
+        "path": "/model-presets/F08_Leila/training-face-3.png",
+        "sha256": "aa1b56829f8b36796c7d068d233082255609b362b174bcc546920935df0c1a54"
+      },
+      {
+        "path": "/model-presets/F08_Leila/training-body-0.png",
+        "sha256": "4ec40eaee08184c7a919303fd22c070149f3a6520420ab16836a0f17fde0ad64"
+      },
+      {
+        "path": "/model-presets/F08_Leila/training-body-1.png",
+        "sha256": "2912f7feb0abbcae7a5c48d3e7025d0e62b0fe2b3df0f21b5fdf0ca7259be93d"
+      },
+      {
+        "path": "/model-presets/F08_Leila/training-body-2.png",
+        "sha256": "efe99468cfc6e9bbedb511de0d7411fb57fce1e3cf7a8e9e3ab5795ec6916154"
+      },
+      {
+        "path": "/model-presets/F08_Leila/training-body-3.png",
+        "sha256": "cbfb4ec907fbf9c56a8e43ab95102d2c3ca3e07a21e1015b218c69fa15dc9c92"
+      }
+    ],
+    "assetHashes": {
+      "face": "25c80321109cde4022986bad434bcfaa9b2f25297555212db530e4aabfec82a9",
+      "body": "12664e3ef8aaf673a35b58de6ffc37dffbbad0e714a8648f1ba560ad767f587c",
+      "faceDetail": "7372ad1a825c061078dae17780e1f2f5dff4ae63391e1e346100e35bc359ba4f"
+    },
+    "faceDetail": "/model-presets/F08_Leila/face-detail.png",
     "portrait": "/model-presets/F08_Leila/portrait.webp",
-    "face": "/model-presets/F08_Leila/face.jpg",
-    "body": "/model-presets/F08_Leila/body.jpg"
+    "face": "/model-presets/F08_Leila/original-face.png",
+    "body": "/model-presets/F08_Leila/original-body.png"
   },
   {
     "id": "F12d_Soraya",
     "name": "Soraya",
     "gender": "mujeres",
-    "faceDetail": "/model-presets/F12d_Soraya/face-detail.jpg",
+    "training": [
+      {
+        "path": "/model-presets/F12d_Soraya/training-face-0.png",
+        "sha256": "6a6e2d531ee01527fd02bc674a7a2c20d1f7c5886452278721c84d9b813d7e47"
+      },
+      {
+        "path": "/model-presets/F12d_Soraya/training-face-1.png",
+        "sha256": "3820fe1d63fd045924901c93cac55dbc5c99a989a150d8a44c466dba5d85d1ee"
+      },
+      {
+        "path": "/model-presets/F12d_Soraya/training-face-2.png",
+        "sha256": "01f191610755e960ba874d3c5bb688b32ee108920af8e65c87d372af44d5f92f"
+      },
+      {
+        "path": "/model-presets/F12d_Soraya/training-face-3.png",
+        "sha256": "ad932471856ae72c906aa230ba026a6041104b979e1a6dd7420e45d5e415db1f"
+      },
+      {
+        "path": "/model-presets/F12d_Soraya/training-body-0.png",
+        "sha256": "abf921a2e44f40c4bec7406efd7a31bf4911f402aae4e3730e5cb0b279111a5f"
+      },
+      {
+        "path": "/model-presets/F12d_Soraya/training-body-1.png",
+        "sha256": "623cc90766dd487f3ca7fd32284ee4e472aa9ee5af4530998842339759ef06be"
+      },
+      {
+        "path": "/model-presets/F12d_Soraya/training-body-2.png",
+        "sha256": "5e5f25a32bb95774acdf95ce1c9fd94223a0970a83e9fc1e41045fdb124704a6"
+      },
+      {
+        "path": "/model-presets/F12d_Soraya/training-body-3.png",
+        "sha256": "58d8740334cebf3b51e5287b3a5058d65dc1b3cc4bfdd9e7bb2d56007df5235e"
+      }
+    ],
+    "assetHashes": {
+      "face": "18dfb55f803c33662beb4dc578ec96f1fc30487e432b2faa2ba75d94d5975f46",
+      "body": "9725cc949812fd79337274738827fd6215143c96a0d8932760451ca6050f4934",
+      "faceDetail": "6a6e2d531ee01527fd02bc674a7a2c20d1f7c5886452278721c84d9b813d7e47"
+    },
+    "faceDetail": "/model-presets/F12d_Soraya/face-detail.png",
     "portrait": "/model-presets/F12d_Soraya/portrait.webp",
-    "face": "/model-presets/F12d_Soraya/face.jpg",
-    "body": "/model-presets/F12d_Soraya/body.jpg"
+    "face": "/model-presets/F12d_Soraya/original-face.png",
+    "body": "/model-presets/F12d_Soraya/original-body.png"
   },
   {
     "id": "F14d_Malia",
     "name": "Malia",
     "gender": "mujeres",
-    "faceDetail": "/model-presets/F14d_Malia/face-detail.jpg",
+    "training": [
+      {
+        "path": "/model-presets/F14d_Malia/training-face-0.png",
+        "sha256": "b3718f1063693b299ab444c6e95c9620e11023a00354f038fcc1761844851989"
+      },
+      {
+        "path": "/model-presets/F14d_Malia/training-face-1.png",
+        "sha256": "94407ae9f02e5f98ba8cbbb5954676ac03e3ebf7bb650820afebcb6d86aae741"
+      },
+      {
+        "path": "/model-presets/F14d_Malia/training-face-2.png",
+        "sha256": "d2ce71b58160bcbe38158a57d40f85bc25e3692a345d14445f7f2d7e2e788faa"
+      },
+      {
+        "path": "/model-presets/F14d_Malia/training-face-3.png",
+        "sha256": "3f7219fff26fea30e505e18fd616fb891cad604024b746e7d1759764cae7ef70"
+      },
+      {
+        "path": "/model-presets/F14d_Malia/training-body-0.png",
+        "sha256": "907044838267c3da5d75324a4ace1b0567e48713ffb6d3113012ec2964f8e2d5"
+      },
+      {
+        "path": "/model-presets/F14d_Malia/training-body-1.png",
+        "sha256": "7ad5574a843b1fccaa6840f8aa20cc0c71246a12ea5f63600833cd702867d941"
+      },
+      {
+        "path": "/model-presets/F14d_Malia/training-body-2.png",
+        "sha256": "4d45eabab0814c91abdfc3470a0fc981942dc6455eb02144b6169e6d4d786412"
+      },
+      {
+        "path": "/model-presets/F14d_Malia/training-body-3.png",
+        "sha256": "84524e7201d5968ae14ae18c6222cd222710fe12838f9c0eca85ab710e3a14ce"
+      }
+    ],
+    "assetHashes": {
+      "face": "41f25524d46c67887a4b53f97809973640d1c14f0569986cc7bd6aad10ce407e",
+      "body": "51865a35f0e5705ade034c772035e1eca921f564c5bee8a1bf902020780ba75e",
+      "faceDetail": "b3718f1063693b299ab444c6e95c9620e11023a00354f038fcc1761844851989"
+    },
+    "faceDetail": "/model-presets/F14d_Malia/face-detail.png",
     "portrait": "/model-presets/F14d_Malia/portrait.webp",
-    "face": "/model-presets/F14d_Malia/face.jpg",
-    "body": "/model-presets/F14d_Malia/body.jpg"
+    "face": "/model-presets/F14d_Malia/original-face.png",
+    "body": "/model-presets/F14d_Malia/original-body.png"
   },
   {
     "id": "M01_Tomas",
     "name": "Tomas",
     "gender": "hombres",
-    "faceDetail": "/model-presets/M01_Tomas/face-detail.jpg",
+    "training": [
+      {
+        "path": "/model-presets/M01_Tomas/training-face-0.png",
+        "sha256": "096f0fbfad0e5c6bea0780eb94fcd31ca3da3c042217b4065bec58713e72b133"
+      },
+      {
+        "path": "/model-presets/M01_Tomas/training-face-1.png",
+        "sha256": "7bc10652a54451bc7f5604efdc2b03a03c53857c2fbb91963dcf13a535a0a7f0"
+      },
+      {
+        "path": "/model-presets/M01_Tomas/training-face-2.png",
+        "sha256": "db1d8e1dd6de86c7c5a58b84d6b181bc69f20518c61fd84d05b297edffca34a2"
+      },
+      {
+        "path": "/model-presets/M01_Tomas/training-face-3.png",
+        "sha256": "b091148fe75d50645b5f0367b09a20991e6af7e80d7368bd2f1750828731f015"
+      },
+      {
+        "path": "/model-presets/M01_Tomas/training-body-0.png",
+        "sha256": "d634be5548dc5f40630782c0a99a50761f8bfef5032102c5353a094b9f91d0e1"
+      },
+      {
+        "path": "/model-presets/M01_Tomas/training-body-1.png",
+        "sha256": "3cbf8cf1245291d23adfee42fccbab9bd132e5c8bfda3bc15318a76dbfe3a67c"
+      },
+      {
+        "path": "/model-presets/M01_Tomas/training-body-2.png",
+        "sha256": "365b379f1d8e9055efeffa80451806d5092af1dedcea5e56dfdecdc742a5db53"
+      },
+      {
+        "path": "/model-presets/M01_Tomas/training-body-3.png",
+        "sha256": "ea4a2aa2b5f738ac40f7ec7c2964a48caf927122e1a8054018d2b47c917dd5f6"
+      }
+    ],
+    "assetHashes": {
+      "face": "4369bc1909e5a6cd8f4963b7c4268f273cd157e1ff5c38a96f5a132d63d541d8",
+      "body": "a5f3c5904b6318d43d1c8f47d3e3dbf069c3e1b081093c48d4c884c07b4ee5ff",
+      "faceDetail": "096f0fbfad0e5c6bea0780eb94fcd31ca3da3c042217b4065bec58713e72b133"
+    },
+    "faceDetail": "/model-presets/M01_Tomas/face-detail.png",
     "portrait": "/model-presets/M01_Tomas/portrait.webp",
-    "face": "/model-presets/M01_Tomas/face.jpg",
-    "body": "/model-presets/M01_Tomas/body.jpg"
+    "face": "/model-presets/M01_Tomas/original-face.png",
+    "body": "/model-presets/M01_Tomas/original-body.png"
   },
   {
     "id": "M05b_Elias",
     "name": "Elias",
     "gender": "hombres",
-    "faceDetail": "/model-presets/M05b_Elias/face-detail.jpg",
+    "training": [
+      {
+        "path": "/model-presets/M05b_Elias/training-face-0.png",
+        "sha256": "36a96ae766684d9d7c16786ba85985f8a8be1eb4ccfcfa230d26ffe5101a6fda"
+      },
+      {
+        "path": "/model-presets/M05b_Elias/training-face-1.png",
+        "sha256": "0235e8105a85c5ece255631a20a0e90c0348a682cc9e09db3c6f312ab21d5f21"
+      },
+      {
+        "path": "/model-presets/M05b_Elias/training-face-2.png",
+        "sha256": "093f64a0638a127170b9eeae425612153aaefc73480dfa52c39e79498c7c5a1d"
+      },
+      {
+        "path": "/model-presets/M05b_Elias/training-face-3.png",
+        "sha256": "7f66174611762f49f4ed1166d84c46e5dd07b0fd56bf725f36b1972f4aa3dda9"
+      },
+      {
+        "path": "/model-presets/M05b_Elias/training-body-0.png",
+        "sha256": "e5a894b81472e7324828770a876693c3847d4f7eec259031310d03f37a6aa61a"
+      },
+      {
+        "path": "/model-presets/M05b_Elias/training-body-1.png",
+        "sha256": "47720abf761084f7c2fa2aad673ec2ecb999a0a68256c588efc524be71daaf68"
+      },
+      {
+        "path": "/model-presets/M05b_Elias/training-body-2.png",
+        "sha256": "58dc0ee99143cc009f86b8a5a8a814c1d9e5c2e73cf81532abf65a757f3af498"
+      },
+      {
+        "path": "/model-presets/M05b_Elias/training-body-3.png",
+        "sha256": "66e3d5e1e4b485a1e0081d1325496d105763aad343dca2d24b803015d63f17e0"
+      }
+    ],
+    "assetHashes": {
+      "face": "769ceba2e4091bc9d5f0cb457a52ef864c3229bc92766614501f19b09e093971",
+      "body": "469283511c8cabbc13c8c98853a8a513778541537d0323caa7ef17eba28c7fe9",
+      "faceDetail": "36a96ae766684d9d7c16786ba85985f8a8be1eb4ccfcfa230d26ffe5101a6fda"
+    },
+    "faceDetail": "/model-presets/M05b_Elias/face-detail.png",
     "portrait": "/model-presets/M05b_Elias/portrait.webp",
-    "face": "/model-presets/M05b_Elias/face.jpg",
-    "body": "/model-presets/M05b_Elias/body.jpg"
+    "face": "/model-presets/M05b_Elias/original-face.png",
+    "body": "/model-presets/M05b_Elias/original-body.png"
   },
   {
     "id": "M08_Youssef",
     "name": "Youssef",
     "gender": "hombres",
-    "faceDetail": "/model-presets/M08_Youssef/face-detail.jpg",
+    "training": [
+      {
+        "path": "/model-presets/M08_Youssef/training-face-0.png",
+        "sha256": "6b009f9b0b3e2b14bf93f37e41ba32abc6a8d99575a4ea5864cc2fbfe10e2c92"
+      },
+      {
+        "path": "/model-presets/M08_Youssef/training-face-1.png",
+        "sha256": "87ea25cfcd8805774e48f8b9b1c5a719bc7861b9b92e036edd9872b30e9de921"
+      },
+      {
+        "path": "/model-presets/M08_Youssef/training-face-2.png",
+        "sha256": "ac6344ab46f3af076a85b55cfbc919af43105bbaf620210f6578e0d2562ff0b4"
+      },
+      {
+        "path": "/model-presets/M08_Youssef/training-face-3.png",
+        "sha256": "cebddd6a478dab7386ef7dde70d46967ab015d0f3794bd4aa624eb3e05c1a39e"
+      },
+      {
+        "path": "/model-presets/M08_Youssef/training-body-0.png",
+        "sha256": "037915fb4596731fcef6a53cb2f8021b2ed25952765b1061ce542aae76002c5f"
+      },
+      {
+        "path": "/model-presets/M08_Youssef/training-body-1.png",
+        "sha256": "5aee70429301effc401f7e5b0a6dcb4adc6941280dd67e658f536cf8b7a3b51e"
+      },
+      {
+        "path": "/model-presets/M08_Youssef/training-body-2.png",
+        "sha256": "6942073f5f7d79058113f7dc27bdd7d8988d19e2e27ce9c24019a065848008e5"
+      },
+      {
+        "path": "/model-presets/M08_Youssef/training-body-3.png",
+        "sha256": "713a65d0b0927801f3fd5aa3e7999f39df52504efd10398b7c4c1f340db4aad6"
+      }
+    ],
+    "assetHashes": {
+      "face": "88cdf84f3dd8e491e782992adda31320d8f23a38191b758ef89c84501bf32817",
+      "body": "b9e4e4764de526467b887861e3255c0feb46842dd066f69a45710398e8db01a8",
+      "faceDetail": "6b009f9b0b3e2b14bf93f37e41ba32abc6a8d99575a4ea5864cc2fbfe10e2c92"
+    },
+    "faceDetail": "/model-presets/M08_Youssef/face-detail.png",
     "portrait": "/model-presets/M08_Youssef/portrait.webp",
-    "face": "/model-presets/M08_Youssef/face.jpg",
-    "body": "/model-presets/M08_Youssef/body.jpg"
+    "face": "/model-presets/M08_Youssef/original-face.png",
+    "body": "/model-presets/M08_Youssef/original-body.png"
   },
   {
     "id": "M09_Lukas",
     "name": "Lukas",
     "gender": "hombres",
-    "faceDetail": "/model-presets/M09_Lukas/face-detail.jpg",
+    "training": [
+      {
+        "path": "/model-presets/M09_Lukas/training-face-0.png",
+        "sha256": "1f6c636c94e231d9d8b5dcfc66f3f030fcf8b2b6695dd5ed7f2dd183cfda2c98"
+      },
+      {
+        "path": "/model-presets/M09_Lukas/training-face-1.png",
+        "sha256": "a2d6e06bb06ef025706886b5a4462b5320c87ec3aedac3db7d34b5f8a98d5d1e"
+      },
+      {
+        "path": "/model-presets/M09_Lukas/training-face-2.png",
+        "sha256": "45ae8eef5dac2b5f16c63d88207c582546b169b972ccc4a143f82a465f012341"
+      },
+      {
+        "path": "/model-presets/M09_Lukas/training-face-3.png",
+        "sha256": "ef749f16f4300cf3716ea5af30a2457246f359a9426b1db4c4c065db63755fa7"
+      },
+      {
+        "path": "/model-presets/M09_Lukas/training-body-0.png",
+        "sha256": "33afdcd39e6d506ba9f3032e0ed5ac59fae78a78ec967c1809967fe2ed73aef4"
+      },
+      {
+        "path": "/model-presets/M09_Lukas/training-body-1.png",
+        "sha256": "17f695f4108ae8eb4fdf4f9ff2df070db9b097be36a50f27523648179f2660f1"
+      },
+      {
+        "path": "/model-presets/M09_Lukas/training-body-2.png",
+        "sha256": "25571acb2574f634b273918be9ffbbf2da23854f21b28087b427e655c8e251f5"
+      },
+      {
+        "path": "/model-presets/M09_Lukas/training-body-3.png",
+        "sha256": "a1f65fd56a2e77b1136e9b54f20b493e55dedd1eea3d4c69d7219596d03487be"
+      }
+    ],
+    "assetHashes": {
+      "face": "55487be8258068db11441f8b5937f69fe0c432aeeb58145803a7b12841c61e6e",
+      "body": "c007573dcd44eb7149ce672cefba232a6f6c01a092d5645a93ea9d1005e59112",
+      "faceDetail": "1f6c636c94e231d9d8b5dcfc66f3f030fcf8b2b6695dd5ed7f2dd183cfda2c98"
+    },
+    "faceDetail": "/model-presets/M09_Lukas/face-detail.png",
     "portrait": "/model-presets/M09_Lukas/portrait.webp",
-    "face": "/model-presets/M09_Lukas/face.jpg",
-    "body": "/model-presets/M09_Lukas/body.jpg"
+    "face": "/model-presets/M09_Lukas/original-face.png",
+    "body": "/model-presets/M09_Lukas/original-body.png"
   },
   {
     "id": "M11_Santino",
     "name": "Santino",
     "gender": "hombres",
-    "faceDetail": "/model-presets/M11_Santino/face-detail.jpg",
+    "training": [
+      {
+        "path": "/model-presets/M11_Santino/training-face-0.png",
+        "sha256": "a48c402a79ac9df276aca6d1e63329ec71ded38e71fbadce52a4011919d65577"
+      },
+      {
+        "path": "/model-presets/M11_Santino/training-face-1.png",
+        "sha256": "4b544cbb8908d1fe132d70dd2dad0af62c6cf82dc1dd0b845f1d2fad4ffe880e"
+      },
+      {
+        "path": "/model-presets/M11_Santino/training-face-2.png",
+        "sha256": "a4c002cc9f4dae257e5366211a00e846768fbdb8ca23948ee3165233ad933d25"
+      },
+      {
+        "path": "/model-presets/M11_Santino/training-face-3.png",
+        "sha256": "27e1da66b271e20729ccfc4f5679eb0b508a3a2a39a61d67f42f8c4911a6bf4a"
+      },
+      {
+        "path": "/model-presets/M11_Santino/training-body-0.png",
+        "sha256": "1cadb62bc347645f1902191470df50e59469d1107dfab41c9e82fa71708f8060"
+      },
+      {
+        "path": "/model-presets/M11_Santino/training-body-1.png",
+        "sha256": "2edce26d7e18728a4c0ab48d4041049d0c5c5564f749b2bfe715055c7c045747"
+      },
+      {
+        "path": "/model-presets/M11_Santino/training-body-2.png",
+        "sha256": "f70ef03f0c66e35b28bf94d818d3426a5d56e024e6e582959c4d44c2ea27b345"
+      },
+      {
+        "path": "/model-presets/M11_Santino/training-body-3.png",
+        "sha256": "3412028d92fe98d288d088838b23e03759b6d93cc74ade6e85f1d261d61a298f"
+      }
+    ],
+    "assetHashes": {
+      "face": "38a173de8feab5ba3ee7e70dddbb8e2451190343ec89114fe548b6bf2b3a50cb",
+      "body": "f6b9959f9d46b4cececab0a0eade7f6efce6b52481dcab010fb0aaec2fa5023c",
+      "faceDetail": "a48c402a79ac9df276aca6d1e63329ec71ded38e71fbadce52a4011919d65577"
+    },
+    "faceDetail": "/model-presets/M11_Santino/face-detail.png",
     "portrait": "/model-presets/M11_Santino/portrait.webp",
-    "face": "/model-presets/M11_Santino/face.jpg",
-    "body": "/model-presets/M11_Santino/body.jpg"
+    "face": "/model-presets/M11_Santino/original-face.png",
+    "body": "/model-presets/M11_Santino/original-body.png"
   },
   {
     "id": "M12_Darius",
     "name": "Darius",
     "gender": "hombres",
-    "faceDetail": "/model-presets/M12_Darius/face-detail.jpg",
+    "training": [
+      {
+        "path": "/model-presets/M12_Darius/training-face-0.png",
+        "sha256": "a43f157383546e9f5c0ef349efed65049286e437692776ee944fb94c2ced61b0"
+      },
+      {
+        "path": "/model-presets/M12_Darius/training-face-1.png",
+        "sha256": "6201107e89453aeae65c2d2f4eb497415a1809d495de7d3ed165cc25556ebb62"
+      },
+      {
+        "path": "/model-presets/M12_Darius/training-face-2.png",
+        "sha256": "ff59dfb925fe7f84a8baaaaec000366d7d266e7caaebde1e18b58d8a219f83ba"
+      },
+      {
+        "path": "/model-presets/M12_Darius/training-face-3.png",
+        "sha256": "9b4b73f0976e784a22e751275a1bd422ee487b1224e5264381ce571b658c3d65"
+      },
+      {
+        "path": "/model-presets/M12_Darius/training-body-0.png",
+        "sha256": "95e0e3f6a714d7897fd4d09b5dd4baf02f4d4a53ffd5728b17a63bbb863a4c2f"
+      },
+      {
+        "path": "/model-presets/M12_Darius/training-body-1.png",
+        "sha256": "cd951f1951c4e70a52c5d89629979a6c15ed61857ba1db0e15af704774e4f2b3"
+      },
+      {
+        "path": "/model-presets/M12_Darius/training-body-2.png",
+        "sha256": "cc1baf336ccd1bc1e1d928c05d30d9aa9cc7b2393e2e5afd7bda09267109e865"
+      },
+      {
+        "path": "/model-presets/M12_Darius/training-body-3.png",
+        "sha256": "4037d02c4a19666a351107827a85ea787971a35375cc701a82a4168a1350f69d"
+      }
+    ],
+    "assetHashes": {
+      "face": "693539cc7591bb568cdce9f387bd84937781f949b5205aa61128155d5d3f1037",
+      "body": "df0831d1c5b218065108cbfdcacbac276300f084e417265c2757c24cc327d9ac",
+      "faceDetail": "a43f157383546e9f5c0ef349efed65049286e437692776ee944fb94c2ced61b0"
+    },
+    "faceDetail": "/model-presets/M12_Darius/face-detail.png",
     "portrait": "/model-presets/M12_Darius/portrait.webp",
-    "face": "/model-presets/M12_Darius/face.jpg",
-    "body": "/model-presets/M12_Darius/body.jpg"
+    "face": "/model-presets/M12_Darius/original-face.png",
+    "body": "/model-presets/M12_Darius/original-body.png"
   },
   {
     "id": "M15_Kian",
     "name": "Kian",
     "gender": "hombres",
-    "faceDetail": "/model-presets/M15_Kian/face-detail.jpg",
+    "training": [
+      {
+        "path": "/model-presets/M15_Kian/training-face-0.png",
+        "sha256": "952b003f982dcb87adda483b249629a7af7a906c31bb0b180ec1a2a20457b59e"
+      },
+      {
+        "path": "/model-presets/M15_Kian/training-face-1.png",
+        "sha256": "759d09449c0da467505fdacd458e8958e6d1383db06b6748facba574ce8f5a5d"
+      },
+      {
+        "path": "/model-presets/M15_Kian/training-face-2.png",
+        "sha256": "465993d770124e023cd8f068431732dc0d12fd1b5b74ed45a1c5e3d798900d34"
+      },
+      {
+        "path": "/model-presets/M15_Kian/training-face-3.png",
+        "sha256": "385d71a997323ef8a938a5ae52fe55c7894dc4d29203fca152151f96bcc4b8f7"
+      },
+      {
+        "path": "/model-presets/M15_Kian/training-body-0.png",
+        "sha256": "13cf7fc72c6824b1513c7e4ef2e7031dadaa49cb003c5b6555fe0e86c4752f68"
+      },
+      {
+        "path": "/model-presets/M15_Kian/training-body-1.png",
+        "sha256": "d06e8cc5e150074321d80a4c540d885ba30e4df1303ea0a8daa542c1a4074f5e"
+      },
+      {
+        "path": "/model-presets/M15_Kian/training-body-2.png",
+        "sha256": "bd2ec6768f116bf446420097ecfbb175ac5b44243d5c5283884345d091f743ec"
+      },
+      {
+        "path": "/model-presets/M15_Kian/training-body-3.png",
+        "sha256": "d7590ebd4d6d2cb4dffad8ede04e609cf0f6d6a70107979f0eec84938eb02fe3"
+      }
+    ],
+    "assetHashes": {
+      "face": "2a1ad31e31ba99a86cef253ea0b3b47f102723e9d5eb69618d269751185e5ee3",
+      "body": "64f506df1695a1acc417135206c7e3368733b798fd855eff4f00913d5035e56b",
+      "faceDetail": "952b003f982dcb87adda483b249629a7af7a906c31bb0b180ec1a2a20457b59e"
+    },
+    "faceDetail": "/model-presets/M15_Kian/face-detail.png",
     "portrait": "/model-presets/M15_Kian/portrait.webp",
-    "face": "/model-presets/M15_Kian/face.jpg",
-    "body": "/model-presets/M15_Kian/body.jpg"
+    "face": "/model-presets/M15_Kian/original-face.png",
+    "body": "/model-presets/M15_Kian/original-body.png"
   }
 ]

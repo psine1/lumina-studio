@@ -41,6 +41,16 @@ async function setting(key: string, value: unknown) {
   await done;
 }
 export const saveSessionData = (key: string, value: unknown) => setting(`session:${key}`, value);
+/** Commit a model profile and its lightweight picker summary together. */
+export async function saveSessionEntries(entries: ReadonlyArray<readonly [string, unknown]>) {
+  const db = await database(), tx = db.transaction("settings", "readwrite"), done = committed(tx);
+  try {
+    for (const [key, value] of entries) tx.objectStore("settings").put(value, `session:${key}`);
+  } catch (error) {
+    tx.abort(); await done.catch(() => {}); throw error;
+  }
+  await done;
+}
 export async function loadSessionData(key: string): Promise<unknown> {
   const db = await database();
   return result(db.transaction("settings", "readonly").objectStore("settings").get(`session:${key}`));

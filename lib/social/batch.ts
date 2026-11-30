@@ -26,7 +26,7 @@ export async function zipImages(files: { name: string; blob: Blob }[]) {
   return new Blob([...chunks, ...central, end], { type: "application/zip" });
 }
 export async function exportSession(projects: Project[], zip: boolean) {
-  if (!projects.length || projects.some(p => !p.composition.generatedImage || !p.composition.aiReviewed || p.generation?.status === "pending")) throw new Error("Generá y aprobá todas las imágenes antes de cerrar el batch.");
+  if (!projects.length || projects.some(p => !p.composition.generatedImage || p.generation?.status === "pending")) throw new Error("Esperá a que estén creadas todas las imágenes antes de descargar la campaña.");
   const files = [];
   for (const [index, p] of projects.entries()) files.push({ name: `${String(index + 1).padStart(2, "0")}-${p.product.title.replace(/[^\p{L}\p{N}-]+/gu, "-")}.png`, blob: await compositionBlob(p.composition, p.brand, "png") });
   if (zip) downloadBlob(await zipImages(files), "sesion-social.zip");

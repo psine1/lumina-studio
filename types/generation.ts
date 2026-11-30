@@ -1,3 +1,5 @@
+import type { FaceIsolationAudit } from "@/lib/social/face-isolation";
+import type { SceneReferenceAudit } from "@/lib/social/scene-references";
 export type StudioMode = "image" | "edit" | "video" | "history";
 
 export type GenerationStatus = "pending" | "processing" | "completed" | "failed";
@@ -55,7 +57,10 @@ export type AppModel = {
 };
 
 export type MagnificTask = {
+  requestPreview?: PreparedGenerationRequest;
   data?: { task_id?: string; status?: string; generated?: string[]; error?: string; message?: string };
   message?: string;
   error?: string;
 };
+
+export type PreparedGenerationRequest = { referencePreparation?: SceneReferenceAudit; faceIsolation?: FaceIsolationAudit; purpose?: "preset-scene-v1" | "preset-scene-edit-v1" | "background-only" | "performance-proof" | "garment-correction" | "fitting-source-edit" | "campaign-scene" | "campaign-scene-edit"; endpoint: string; body: { prompt: string; aspect_ratio: string; resolution: string; reference_images: { image: string; text: string; mime_type?: string }[]; use_google_search_tool?: boolean } };

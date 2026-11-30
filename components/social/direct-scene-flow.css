@@ -1,0 +1,25 @@
+.campaign-board-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin: 28px 0 20px; }
+.campaign-board-heading h2 { margin: 8px 0; font-size: clamp(1.5rem, 3vw, 2rem); }
+.campaign-board-heading p { color: #b7c8bd; max-width: 760px; line-height: 1.6; }
+.campaign-board-summary, .campaign-board-actions, .campaign-gallery-toolbar, .review-inspector-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 18px 0; }
+.campaign-board-summary { color: #bfd3c6; justify-content: space-between; font-size: .95rem; }
+.campaign-gallery-toolbar button[aria-pressed="true"], .review-inspector-tabs button[aria-pressed="true"] { background: #bedbb2; color: #102017; border-color: #bedbb2; }
+.campaign-gallery-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.campaign-gallery-grid > article { min-width: 0; overflow: hidden; border: 1px solid #344b3b; border-radius: 16px; background: #111e18; }
+.campaign-gallery-grid > article[data-selected="true"] { border-color: #a7c99b; }
+.campaign-gallery-grid .image-zoom-trigger { display: block; width: 100%; background: #0a1510; }
+.campaign-gallery-grid .image-zoom-trigger > div { width: 100%; }
+.campaign-gallery-grid .composition-preview { width: 100%; }
+.campaign-gallery-grid .campaign-image-heading { padding: 10px 14px; }
+.campaign-gallery-grid .campaign-piece-info { padding: 16px; }
+.campaign-image-heading { padding: 14px 18px; }
+.campaign-piece-info { padding: 20px; }
+.campaign-piece-info h3 { margin: 0 0 8px; font-size: 1.2rem; }
+.campaign-piece-info p { color: #b9cdbd; }
+.campaign-piece-info > div { display: flex; flex-wrap: wrap; gap: 10px; }
+.studio-simple-form label > small { color: #a8bdb0; margin-left: 8px; font-size: .875rem; font-weight: normal; }
+.generation-task-id { display: block; overflow-wrap: anywhere; user-select: text; font-size: .875rem; line-height: 1.5; margin-top: 14px; color: #b9cdbd; }
+@media (max-width: 1200px) { .campaign-gallery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 980px) { .campaign-gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .campaign-board-heading { flex-direction: column; gap: 12px; } }
+@media (max-width: 600px) { .campaign-gallery-grid { grid-template-columns: 1fr; } }
