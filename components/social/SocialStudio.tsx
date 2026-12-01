@@ -29,7 +29,7 @@ import { CampaignLibrary } from "@/components/social/CampaignLibrary";
 import { ApplyDesignDialog } from "@/components/social/ApplyDesignDialog";
 import { applyDesignToPieces, undoAppliedDesign, type DesignUndo } from "@/lib/social/design";
 import { campaignInfo, sortCampaigns, type Campaign, type CampaignInfo } from "@/lib/social/campaigns";
-import { incrementalEditPlan, snapshotVersions } from "@/lib/social/incremental-edit";
+import { checkpointProject, startGenerationVersion } from "@/lib/social/incremental-edit";
 import { compositeProtectedScene } from "@/lib/social/protected-scene";
 import { compositeEditRegion } from "@/lib/social/region-edit";
 import type { PreparedGenerationRequest } from "@/types/generation";
@@ -210,7 +210,7 @@ export function SocialStudio() {
             throw error;
           }
           if (controller.signal.aborted) return;
-          setProject((current) => current?.id === generation.projectId ? { ...current, updatedAt: new Date().toISOString(), generation: { ...current.generation, sceneComposite, taskId: generation.id, model: generation.model, stage: generation.stage ?? current.generation?.stage, status: "completed", resultAvailable: true, downloadError: undefined }, composition: { ...current.composition, generatedImage: data, aiReviewed: false } } : current);
+          setProject((current) => current?.id === generation.projectId ? checkpointProject({ ...current, updatedAt: new Date().toISOString(), generation: { ...current.generation, sceneComposite, taskId: generation.id, model: generation.model, stage: generation.stage ?? current.generation?.stage, status: "completed", resultAvailable: true, downloadError: undefined }, composition: { ...current.composition, generatedImage: data, aiReviewed: false } }) : current);
           setGenerationQueue(current => current.length && generation.stage === "fitting" ? [] : current);
           try { await clearPendingProject(); } catch { /* Download remains available. */ }
           setNotice("Posteo generado con Magnific. Compará la prenda con el original antes de descargar; el texto y el logo siguen editables."); setGeneration(null);
@@ -426,8 +426,13 @@ export function SocialStudio() {
       await sessionWrites.current;
       setCampaigns(current => sortCampaigns([campaign, ...current.filter(item => item.id !== campaign.id)]));
       setActiveCampaign(campaignInfo(campaign)); setCampaignSaveState("saved");
-      setBatch(pieces); setProject(pieces[0]); setProduct(pieces[0].product); setImage(pieces[0].composition.productImage); setTab("creative");
-      await generatePost(pieces[0], undefined, true);
+      setBatch(pieces); setProject(pieces[0]); setProduct(pieces[0].product); setImage(pieces[0].composition.productImage);
+      if (pieces.length > 1) {
+        setTab("export"); setRefinement(""); setGenerationQueue(campaignWorkflow(pieces).generateIds);
+        setNotice("Iniciando el lote de " + pieces.length + " composiciones. Se genera una imagen por prenda, con el preset y la dirección de arte elegidos.");
+      } else {
+        setTab("creative"); await generatePost(pieces[0], undefined, true);
+      }
     } catch { setCampaignSaveState("error"); setError("No se pudo guardar la nueva campaña. Las campañas anteriores se conservaron."); }
     finally { setBusy(false); }
   }
@@ -531,8 +536,8 @@ export function SocialStudio() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ requestId: crypto.randomUUID(), productId: value.product.id, imageUrl: value.composition.productImage, brand: { name: value.brand.name, description: value.brand.description, direction: "", prohibited: value.brand.prohibited, instructions: "" }, format: value.composition.format, layout: value.composition.layout, brief: value.creativeBrief || instructions || "", refinement: adjustment, editSource, modelAssets, preparedReferences, generationSettings: requestSettings, expectedModel: requestPlan.model }),
       });
-      const pending: Project = { ...value, previousVersions: snapshotVersions(value), generationSettings: requestSettings, composition: { ...value.composition, aiReviewed: false }, generation: { localEdit: editSource && requestSettings.editRegion ? { sourceImage: editSource.image, region: requestSettings.editRegion } : undefined, requestPreview: task.requestPreview, taskId: task.taskId, stage: "campaign", model: task.model, productReferenceCount: task.productReferenceCount, totalProductImages: task.totalProductImages, status: "pending" } };
-      setProject(current => current?.id === value.id ? { ...current, previousVersions: pending.previousVersions, generationSettings: requestSettings, generation: pending.generation, composition: { ...current.composition, aiReviewed: false } } : pending);
+      const pending: Project = { ...startGenerationVersion(value, { localEdit: editSource && requestSettings.editRegion ? { sourceImage: editSource.image, region: requestSettings.editRegion } : undefined, requestPreview: task.requestPreview, taskId: task.taskId, stage: "campaign", model: task.model, productReferenceCount: task.productReferenceCount, totalProductImages: task.totalProductImages, status: "pending" }, { instruction: adjustment, newScene }), generationSettings: requestSettings };
+      setProject(current => current?.id === value.id ? { ...current, previousVersions: pending.previousVersions, version: pending.version, updatedAt: pending.updatedAt, generationSettings: requestSettings, generation: pending.generation, composition: { ...current.composition, aiReviewed: false } } : pending);
       setGeneration({ id: task.taskId, projectId: value.id, model: task.model, stage: "campaign", localEdit: pending.generation?.localEdit }); setRefinement("");
       try { await savePendingProject(pending); } catch { setNotice("La tarea " + task.taskId + " se inició. Conservá esta página: no se pudo guardar su estado pendiente."); }
     } catch (failure) { setGenerationQueue([]); setError(failure instanceof Error ? failure.message : "No se pudo crear la composición. No se reintentó automáticamente."); }
@@ -613,7 +618,7 @@ export function SocialStudio() {
         </>}
       </>}
 
-      {tab === "export" && visibleBatch.length > 0 && <CampaignBoard pieces={visibleBatch} activeId={project?.id} busy={busy} generating={!!generation} queued={generationQueue.length} sessionReady={sessionReady} directionName={directionName} onDirectionName={setDirectionName} onOpen={openCampaignPiece} onGenerate={queueBatch} onStop={() => setGenerationQueue([])} onDownload={zip => void downloadBatch(zip)} onDownloadPiece={piece => void downloadPiece(piece)} onSaveDirection={name => void saveDirection(name)} onCreate={() => void startNewCampaign()} />}
+      {tab === "export" && visibleBatch.length > 0 && <CampaignBoard pieces={visibleBatch} activeId={project?.id} busy={busy} generating={!!generation || !!startingGeneration} queued={generationQueue.length} sessionReady={sessionReady} directionName={directionName} onDirectionName={setDirectionName} onOpen={openCampaignPiece} onGenerate={queueBatch} onStop={() => setGenerationQueue([])} onDownload={zip => void downloadBatch(zip)} onDownloadPiece={piece => void downloadPiece(piece)} onSaveDirection={name => void saveDirection(name)} onCreate={() => void startNewCampaign()} />}
 
       {tab === "export" && lastDesignApplication && lastDesignApplication.campaignId === activeCampaign?.id && <div className="campaign-design-undo"><span>El diseño se aplicó a {lastDesignApplication.undo.length} piezas.</span><button type="button" disabled={busy || !!generation || generationQueue.length > 0} onClick={() => void undoCampaignDesign()}>Deshacer aplicación de diseño</button></div>}
 

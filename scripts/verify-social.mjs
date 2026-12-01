@@ -162,7 +162,7 @@ const referenceModule = await import(await moduleUrl(new URL("../lib/social/scen
 const workflowModule = await import(await moduleUrl(new URL("../lib/social/workflow.ts", import.meta.url)));
 const { reviewGenerationAction } = await import(await moduleUrl(new URL("../lib/social/review-action.ts", import.meta.url)));
 const { loadCatalogModel } = await import(await moduleUrl(new URL("../lib/social/model-catalog-loader.ts", import.meta.url)));
-const { snapshotVersions, restorePreviousVersion } = await import(await moduleUrl(new URL("../lib/social/incremental-edit.ts", import.meta.url)));
+const { snapshotVersions, restorePreviousVersion, checkpointProject, startGenerationVersion, projectVersions, restoreVersion } = await import(await moduleUrl(new URL("../lib/social/incremental-edit.ts", import.meta.url)));
 const { selectGarmentPhoto, updateProjectCasting } = await import(await moduleUrl(new URL("../lib/social/casting.ts", import.meta.url)));
 const people = JSON.parse(await readFile(new URL("../lib/social/model-catalog.json", import.meta.url), "utf8"));
 assert.equal(people.length, 13);
@@ -339,6 +339,58 @@ assert(directionsModule.loadArtDirections([null, { name: "incomplete legacy styl
 assert.throws(() => directionsModule.upsertArtDirection(library, { ...custom, id: crypto.randomUUID() }));
 const changedArt = artDirectionSettings(presetSettings[0], custom); assert.equal(changedArt.modelPresetId, people[0].id); assert.equal(changedArt.targetModelImage, people[0].faceDetail);
 const baseProject = { ...sceneProject(presetSettings[0], pngFixture, "saved-piece"), generation: { taskId: lastReceipt.taskId, model: lastReceipt.model, stage: "campaign", status: "completed", requestPreview: lastReceipt.requestPreview } };
+const versionPaidBefore = paidPosts;
+const firstVersion = checkpointProject({ ...baseProject, generation: { ...baseProject.generation, taskId: "version-one" } });
+const firstId = firstVersion.version.id, firstSavedJSON = JSON.stringify(firstVersion);
+const pendingSecond = startGenerationVersion(firstVersion, { taskId: "version-two", model: "nano-banana-pro", stage: "campaign", status: "pending" }, { instruction: "Cambiar la expresión" });
+assert.equal(pendingSecond.version.parentId, firstId); assert.equal(projectVersions(pendingSecond).find(item => item.current).composition.generatedImage, null, "The parent's displayed image is never attributed to an unfinished child");
+assert.throws(() => restoreVersion(pendingSecond, firstId), /termine la tarea/);
+const secondVersion = checkpointProject({ ...pendingSecond, creativeBrief: "Otra dirección de arte", brand: { ...baseProject.brand, name: "Otra marca" }, generationSettings: presetSettings[1], composition: { ...pendingSecond.composition, generatedImage: pngFixture, text: "Segunda versión", productImage: sceneProduct.images.nodes[1].url }, generation: { ...pendingSecond.generation, status: "completed" } });
+const secondId = secondVersion.version.id;
+const selectedFirst = restoreVersion(secondVersion, firstId);
+assert.equal(selectedFirst.generation.taskId, "version-one"); assert.equal(selectedFirst.brand.name, baseProject.brand.name); assert.equal(selectedFirst.creativeBrief, baseProject.creativeBrief);
+assert.equal(selectedFirst.composition.productImage, mainImage); assert.equal(selectedFirst.generationSettings.modelPresetId, presetSettings[0].modelPresetId);
+const resumedEditPlan = generationModule.referencePlan(selectedFirst.product, selectedFirst.composition.productImage, selectedFirst.generationSettings, { image: selectedFirst.composition.generatedImage, productId: selectedFirst.product.id, presetId: selectedFirst.generationSettings.modelPresetId, stage: "campaign" });
+assert.equal(resumedEditPlan.referenceImages[0], selectedFirst.composition.generatedImage); assert.equal(resumedEditPlan.referenceImages[1], people[0].faceDetail); assert.equal(resumedEditPlan.productImages[0], mainImage, "A restored branch uses its own canvas, preset and Shopify photo");
+assert.equal(selectedFirst.previousVersions.length, 2, "Selecting a version retains the version being left");
+const pendingBranch = startGenerationVersion(selectedFirst, { taskId: "version-three", model: "nano-banana-pro", stage: "campaign", status: "pending" }, { instruction: "Mirar hacia la izquierda" });
+assert.equal(pendingBranch.version.parentId, firstId); assert.equal(pendingBranch.version.number, 3);
+let branchingProject = checkpointProject({ ...pendingBranch, composition: { ...pendingBranch.composition, generatedImage: pngFixture, text: "Otra variante desde la primera" }, generation: { ...pendingBranch.generation, status: "completed" } });
+assert.equal(branchingProject.previousVersions.length, 3); assert.equal(projectVersions(branchingProject).find(item => item.current).parentNumber, 1);
+for (const id of [secondId, firstId, pendingBranch.version.id, secondId]) { branchingProject = restoreVersion(branchingProject, id); assert.equal(branchingProject.previousVersions.length, 3, "Repeated switches never consume or duplicate archived states"); }
+assert.equal(branchingProject.brand.name, "Otra marca");
+const localEdits = { ...restoreVersion(branchingProject, firstId), composition: { ...firstVersion.composition, text: "Texto que también se conserva" } };
+branchingProject = restoreVersion(localEdits, secondId);
+const editedSnapshot = branchingProject.previousVersions.find(item => item.composition.text === "Texto que también se conserva");
+assert(editedSnapshot); assert.equal(editedSnapshot.version.parentId, firstId);
+assert.equal(restoreVersion(branchingProject, editedSnapshot.version.id).composition.text, "Texto que también se conserva");
+for (let i = 0; i < 5; i++) {
+  const pending = startGenerationVersion(branchingProject, { taskId: "more-variants-" + i, model: "nano-banana-pro", status: "pending", stage: "campaign" }, { instruction: "Otra variación " + i });
+  branchingProject = checkpointProject({ ...pending, generation: { ...pending.generation, status: "completed" }, composition: { ...pending.composition, generatedImage: pngFixture } });
+}
+assert.equal(branchingProject.previousVersions.length, 9); assert.equal(schema.projectSchema.parse(branchingProject).previousVersions.length, 9, "History is not silently truncated to three snapshots");
+const unavailableVersion = { ...startGenerationVersion(branchingProject, { taskId: "created-but-unavailable", model: "nano-banana-pro", status: "pending", stage: "campaign", resultAvailable: true, downloadError: "CDN unavailable" }), composition: { ...branchingProject.composition } };
+const leaveUnavailable = restoreVersion(unavailableVersion, firstId);
+const paidSnapshot = leaveUnavailable.previousVersions.find(item => item.generation?.taskId === "created-but-unavailable");
+assert(paidSnapshot); assert.equal(paidSnapshot.composition.generatedImage, null); assert.equal(paidSnapshot.generation.downloadError, "CDN unavailable");
+assert.equal(JSON.stringify(firstVersion), firstSavedJSON, "Snapshots are never mutated by branches or restoration");
+assert.equal(paidPosts, versionPaidBefore, "Checkpointing and selecting a base never contact the generation provider");
+const legacyHistory = schema.projectSchema.parse({ ...baseProject, previousVersions: [{ composition: baseProject.composition, generationSettings: presetSettings[0], generation: { ...baseProject.generation, taskId: "legacy-other" }, updatedAt: baseProject.updatedAt }] });
+const migratedHistory = checkpointProject(legacyHistory); assert.equal(migratedHistory.previousVersions.length, 2); assert(migratedHistory.previousVersions.every(item => item.version?.id));
+console.log("Version branches: arbitrary selection, preserved siblings/local edits/context, correct parent canvas and preset, pending-task guard, unavailable paid tasks, 9 retained versions and legacy migration passed without paid calls.");
+let batchRows = ["pant", "short", "skirt"].map(id => ({ ...sceneProject(presetSettings[0], undefined, id), product: { ...sceneProduct, id: "gid://shopify/Product/" + id } }));
+const batchOrder = [];
+while (workflowModule.campaignWorkflow(batchRows).kind === "generate") {
+  const id = workflowModule.campaignWorkflow(batchRows).generateIds[0]; batchOrder.push(id);
+  batchRows = batchRows.map(piece => piece.id === id ? { ...piece, generation: { taskId: "existing-" + id, model: "nano-banana-pro", status: "pending", stage: "campaign" } } : piece);
+  const waiting = workflowModule.campaignWorkflow(batchRows); assert.equal(waiting.kind, "open"); assert.deepEqual(waiting.generateIds, [], "A submitted image is consulted before another paid submission");
+  const failedRows = batchRows.map(piece => piece.id === id ? { ...piece, generation: { ...piece.generation, status: "failed" } } : piece);
+  assert.deepEqual(workflowModule.campaignWorkflow(failedRows).generateIds, [], "A provider failure stops the batch plan instead of silently creating more images");
+  batchRows = batchRows.map(piece => piece.id === id ? { ...piece, composition: { ...piece.composition, generatedImage: pngFixture, aiReviewed: false }, generation: { ...piece.generation, status: "completed" } } : piece);
+}
+assert.deepEqual(batchOrder, ["pant", "short", "skirt"]); assert.equal(new Set(batchOrder).size, 3);
+assert(batchRows.every(piece => piece.generationSettings.modelPresetId === presetSettings[0].modelPresetId && !piece.composition.aiReviewed));
+assert.equal(workflowModule.campaignWorkflow(batchRows).kind, "download", "All selected garments finish without a first-image approval gate");
 const downloadPending = { ...baseProject, composition: { ...baseProject.composition, generatedImage: null }, generation: { ...baseProject.generation, status: "pending", resultAvailable: true, downloadError: "El servidor rechazó el archivo." } };
 assert.equal(workflowModule.pieceWorkflow(downloadPending).phase, "pending");
 assert(workflowModule.pieceWorkflow(downloadPending).title.includes("imagen está creada"));
@@ -363,6 +415,9 @@ await storageModule.saveSessionData("directions", library);
 const reloadedDirections = directionsModule.loadArtDirections(await storageModule.loadSessionData("directions"));
 assert.deepEqual(reloadedDirections.find(value => value.id === custom.id).recipe, custom.recipe);
 await storageModule.saveStoredProject(baseProject);
+await storageModule.saveStoredProject({ ...branchingProject, id: "branching-history" });
+const persistedBranches = (await storageModule.loadSocialStorage()).projects.find(value => value.id === "branching-history");
+assert.equal(persistedBranches.previousVersions.length, 9); assert.equal(restoreVersion(persistedBranches, firstId).generation.taskId, "version-one");
 const savedProjects = await storageModule.loadSocialStorage();
 assert(savedProjects.projects.some(value => value.id === baseProject.id && value.generation.requestPreview.referencePreparation.version === "preset-scene-v1"));
 const legacy = schema.projectSchema.parse({ ...baseProject, id: "legacy-piece", generation: { ...baseProject.generation, stage: "fitting" }, generationSettings: { ...presetSettings[0], approvedFitting: { productId: sceneProduct.id, presetId: people[0].id, image: pngFixture } } });

@@ -122,6 +122,9 @@ export type GenerationSettings = z.infer<typeof generationSettingsSchema>;
 export const generationRequestPreviewSchema = z.object({ referencePreparation: sceneReferenceAuditSchema.optional(), faceIsolation: faceIsolationAuditSchema.optional(), purpose: z.enum(["preset-scene-v1", "preset-scene-edit-v1", "background-only", "performance-proof", "garment-correction", "fitting-source-edit", "campaign-scene", "campaign-scene-edit"]).optional(), endpoint: z.string(), body: z.object({ prompt: z.string().max(20000), aspect_ratio: z.string(), resolution: z.string(), reference_images: z.array(z.object({ image: z.string().url().max(10000), text: z.string().max(1000), mime_type: z.string().optional() })).max(14), use_google_search_tool: z.boolean().optional() }) });
 export const sceneCompositeSchema = z.object({ sourceImage: localImage.max(14_000_000), subjectMask: localImage.max(15_000_000), backgroundImage: localImage.max(14_000_000).optional() });
 const generationTaskSchema = z.object({ sceneComposite: sceneCompositeSchema.optional(), requestPreview: generationRequestPreviewSchema.optional(), localEdit: z.object({ sourceImage: localImage.max(14_000_000), region: editRegionSchema }).optional(), stage: z.enum(["fitting", "campaign"]).optional(), taskId: z.string(), model: socialModelSchema, status: z.enum(["pending", "completed", "failed"]), resultAvailable: z.boolean().optional(), downloadError: z.string().max(1200).optional(), failureReason: z.string().max(700).optional(), productReferenceCount: z.number().optional(), totalProductImages: z.number().optional() });
+const versionInfoSchema = z.object({ id: z.string().min(1).max(200), number: z.number().int().positive(), parentId: z.string().max(200).optional(), label: z.string().max(120), instruction: z.string().max(700).optional(), createdAt: z.string() });
+export const projectVersionSchema = z.object({ composition: compositionSchema, generationSettings: generationSettingsSchema, generation: generationTaskSchema.optional(), updatedAt: z.string(), version: versionInfoSchema.optional(), brand: brandSchema.optional(), concept: conceptSchema.optional(), creativeBrief: z.string().max(1500).optional() });
+export type ProjectVersion = z.infer<typeof projectVersionSchema>;
 export const projectSchema = z.object({
   sessionId: z.string().optional(),
   id: z.string(), brand: brandSchema, product: productSchema, concept: conceptSchema,
@@ -129,6 +132,7 @@ export const projectSchema = z.object({
   creativeBrief: z.string().max(1500).default(""),
   generationSettings: generationSettingsSchema.default({}),
   generation: generationTaskSchema.optional(),
-  previousVersions: z.array(z.object({ composition: compositionSchema, generationSettings: generationSettingsSchema, generation: generationTaskSchema.optional(), updatedAt: z.string() })).max(3).optional(),
+  version: versionInfoSchema.optional(),
+  previousVersions: z.array(projectVersionSchema).optional(),
 });
 export type Project = z.infer<typeof projectSchema>;

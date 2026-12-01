@@ -3,6 +3,10 @@
 .campaign-board-heading p { color: #b7c8bd; max-width: 760px; line-height: 1.6; }
 .campaign-board-summary, .campaign-board-actions, .campaign-gallery-toolbar, .review-inspector-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 18px 0; }
 .campaign-board-summary { color: #bfd3c6; justify-content: space-between; font-size: .95rem; }
+.campaign-batch-progress { display: flex; align-items: center; gap: 12px; margin: 18px 0; padding: 14px 16px; border: 1px solid #456347; border-radius: 12px; background: #16291d; color: #c8e0bc; }
+.campaign-batch-progress > svg { flex-shrink: 0; }
+.campaign-batch-progress strong { font-size: 1rem; }
+.campaign-batch-progress p { margin: 4px 0 0; color: #b9cdbd; font-size: .875rem; line-height: 1.5; }
 .campaign-gallery-toolbar button[aria-pressed="true"], .review-inspector-tabs button[aria-pressed="true"] { background: #bedbb2; color: #102017; border-color: #bedbb2; }
 .campaign-gallery-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
 .campaign-gallery-grid > article { min-width: 0; overflow: hidden; border: 1px solid #344b3b; border-radius: 16px; background: #111e18; }
