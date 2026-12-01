@@ -3,6 +3,15 @@
 .campaign-board-heading p { color: #b7c8bd; max-width: 760px; line-height: 1.6; }
 .campaign-board-summary, .campaign-board-actions, .campaign-gallery-toolbar, .review-inspector-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 18px 0; }
 .campaign-board-summary { color: #bfd3c6; justify-content: space-between; font-size: .95rem; }
+.batch-garment-photos { margin: 20px 0; }
+.batch-garment-photos h4 { margin: 0 0 8px; font-size: 1rem; }
+.batch-garment-photos > p { font-size: .875rem; color: #b9cdbd; }
+.social-main .batch-garment-photos > button { display: flex; align-items: center; gap: 10px; width: 100%; margin: 8px 0; padding: 10px; text-align: left; white-space: normal; }
+.batch-garment-photos > button[aria-pressed="true"] { border-color: #a7c99b; }
+.batch-garment-photos > button > img { width: 40px; height: 56px; flex-shrink: 0; object-fit: contain; background: #0a1510; border-radius: 5px; }
+.batch-garment-photos > button > span { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
+.batch-garment-photos strong, .batch-garment-photos small { font-size: .875rem; }
+.batch-garment-photos small { color: #b9cdbd; }
 .campaign-batch-progress { display: flex; align-items: center; gap: 12px; margin: 18px 0; padding: 14px 16px; border: 1px solid #456347; border-radius: 12px; background: #16291d; color: #c8e0bc; }
 .campaign-batch-progress > svg { flex-shrink: 0; }
 .campaign-batch-progress strong { font-size: 1rem; }

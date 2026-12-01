@@ -5,14 +5,15 @@ import { useEffect, useRef, useState } from "react";
 import { FileClock, Film, ImageIcon, Layers3, PencilLine, RefreshCw, Search, Sparkles, Check, FolderOpen, PlusCircle, Clapperboard, LayoutGrid, Palette, Images, Settings2 } from "lucide-react";
 import { SADAELS, SADAELS_DAYLIGHT } from "@/lib/social/brands";
 import { brandSchema, generationSettingsSchema, projectSchema, type Brand, type Composition, type Product, type Project, type SocialImageModel, formats } from "@/lib/social/schema";
-import { compose, editorialPresets } from "@/lib/social/presets";
+import { createCampaignPieces } from "@/lib/social/campaign-pieces";
+import { projectGenerationRequest } from "@/lib/social/project-request";
 import { BUILT_IN_DIRECTIONS, type ArtDirection } from "@/lib/social/directions";
 import { generationFailureMessage } from "@/lib/social/generation-errors";
 import { recoverResultImage } from "@/lib/social/recover-result";
 import { collectModelAssets } from "@/lib/social/model-upload";
 import { prepareSceneReferences } from "@/lib/social/prepare-scene-references";
 import { loadCatalogModel } from "@/lib/social/model-catalog-loader";
-import { referencePlan, regenerationSettings } from "@/lib/social/generation";
+import { regenerationSettings } from "@/lib/social/generation";
 import { downloadComposition, mediaUrl } from "@/lib/social/composition";
 import { CompositionPreview as Preview } from "@/components/social/CompositionPreview";
 import { PersonSetup } from "@/components/social/PersonSetup";
@@ -90,6 +91,7 @@ export function SocialStudio() {
   useEffect(() => { studioMounted.current = true; return () => { studioMounted.current = false; }; }, []);
   const imageGenerating = !!project && (startingGeneration === project.id || generation?.projectId === project.id);
   const [selectedProducts, setSelectedProducts] = useState<Product[]>([]);
+  const [garmentPhotos, setGarmentPhotos] = useState<Record<string, string>>({});
   const [batch, setBatch] = useState<Project[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [activeCampaign, setActiveCampaign] = useState<CampaignInfo | null>(null);
@@ -247,14 +249,20 @@ export function SocialStudio() {
     void jsonRequest<{ product: Product }>(`/api/social/catalog?product=${encodeURIComponent(id)}`, { signal: controller.signal }).then((data) => {
       if (controller.signal.aborted) return;
       setProduct((current) => current?.id === id ? data.product : current);
+      setSelectedProducts(current => current.map(item => item.id === id ? data.product : item));
       setImage((current) => data.product.images.nodes.some((asset) => asset.url === current) ? current : data.product.images.nodes[0]?.url || "");
     }).catch((failure: Error) => { if (!controller.signal.aborted) setNotice(`No se pudieron completar las fotos: ${failure.message}`); });
     return () => controller.abort();
   }, [product?.id, Boolean(project)]);
 
   function chooseProduct(value: Product) {
-    setProduct(value); setImage(value.images.nodes[0]?.url || ""); setProject(null); setEditingProjectId(null); setPreparationStep("person"); directionSource.current = null; setError("");
+    setProduct(value); setImage(garmentPhotos[value.id] || value.images.nodes[0]?.url || ""); setProject(null); setEditingProjectId(null); setPreparationStep("person"); directionSource.current = null; setError("");
   }
+  function chooseArtProduct(value: Product) {
+    if (product && image) setGarmentPhotos(current => ({ ...current, [product.id]: image }));
+    setProduct(value); setImage(garmentPhotos[value.id] || value.images.nodes[0]?.url || "");
+  }
+  function chooseArtPhoto(value: string) { setImage(value); if (product) setGarmentPhotos(current => ({ ...current, [product.id]: value })); }
   function updateComposition(patch: Partial<Composition>) { setProject((current) => current ? { ...current, composition: { ...current.composition, ...patch }, updatedAt: new Date().toISOString() } : null); }
 
   function openCampaignPiece(value: Project) {
@@ -348,7 +356,7 @@ export function SocialStudio() {
       setCampaigns(current => current.filter(campaign => campaign.id !== value.id));
       setProjects(current => current.filter(piece => !deletedProjectIds.has(piece.id)));
       if (deletingActive) {
-        setActiveCampaign(null); setBatch([]); setSelectedProducts([]); setCampaignName("");
+        setActiveCampaign(null); setBatch([]); setSelectedProducts([]); setGarmentPhotos({}); setCampaignName("");
         setDirectionName(""); setInstructions(""); setCampaignSaveState("saved");
       }
       if (deletingActive || project?.sessionId === value.id || value.projects.some(piece => piece.id === project?.id)) {
@@ -372,7 +380,7 @@ export function SocialStudio() {
       setProduct(first.product); setImage(first.composition.productImage); setFormat(first.composition.format);
       setBrand(first.brand); setGenerationSettings(first.generationSettings); setInstructions(first.creativeBrief);
       setDirectionName(value.directionName); setApproach(value.approach); setContentType(value.contentType);
-      setSelectedProducts(pieces.map(piece => piece.product)); setRefinement(""); setTab("export");
+      setSelectedProducts(pieces.map(piece => piece.product)); setGarmentPhotos(Object.fromEntries(pieces.map(piece => [piece.product.id, piece.composition.productImage]))); setRefinement(""); setTab("export");
     } catch { setCampaignSaveState("error"); setError("No se pudo conservar la campaña actual. No se cambió de campaña."); }
     finally { storageLock.current = false; setBusy(false); }
   }
@@ -383,7 +391,7 @@ export function SocialStudio() {
     try {
       await flushCampaign();
       setActiveCampaign(null); setBatch([]); setProject(null); setProduct(null); setImage("");
-      setSelectedProducts([]); setEditingProjectId(null); setCampaignName(""); setRefinement("");
+      setSelectedProducts([]); setGarmentPhotos({}); setEditingProjectId(null); setCampaignName(""); setRefinement("");
       setInstructions(""); setDirectionName(""); setApproach("Automático"); setContentType("Campaña editorial");
       setGenerationSettings(generationSettingsSchema.parse({ creativeMode: "new-model" })); setTextMode("none"); setCustomText(""); setTab("products");
     } catch { setCampaignSaveState("error"); setError("No se pudo guardar la campaña actual. Reintentá antes de crear otra."); }
@@ -402,19 +410,11 @@ export function SocialStudio() {
         await generatePost(edited.active, undefined, true); return;
       }
     }
-    let next = editorialPresets(product, { ...brand, direction: "" }, textMode === "custom" ? customText : "", textMode === "none", textMode === "custom");
-    if (contentType === "Material y detalle") next = [next[1], next[0], next[2]];
-    if (contentType === "Composición mínima" || approach === "Minimalista") next = [next[2], next[0], next[1]];
-    const concept = next[0];
-    const date = new Date().toISOString();
-    const value: Project = { id: crypto.randomUUID(), brand: { ...brand, direction: "", instructions: "", references: [] }, product, concept, creativeBrief: instructions.slice(0, 1500), generationSettings, composition: compose(concept, image, brand, format), createdAt: date, updatedAt: date };
-    const sessionId = crypto.randomUUID();
-    const chosen = selectedProducts.length ? selectedProducts : [product];
-    const pieces = chosen.map(item => {
-      const ownConcepts = editorialPresets(item, { ...brand, direction: "" }, textMode === "custom" ? customText : "", textMode === "none", textMode === "custom");
-      const ownConcept = { ...(ownConcepts.find(candidate => candidate.layout === concept.layout) || ownConcepts[0]), visualDirection: instructions, name: directionName || "Dirección de la sesión" };
-      return { ...value, id: crypto.randomUUID(), sessionId, product: item, concept: ownConcept, composition: compose(ownConcept, item.id === product.id ? image : item.images.nodes[0]?.url || image, brand, format) };
-    });
+    let pieces: Project[];
+    try {
+      pieces = createCampaignPieces({ products: selectedProducts.length ? selectedProducts : [product], primaryProduct: product, primaryImage: image, photos: garmentPhotos, brand, format, settings: generationSettings, brief: instructions, directionName, contentType, approach, textMode, customText });
+    } catch (error) { setError(error instanceof Error ? error.message : "No se pudieron preparar las prendas."); return; }
+    const date = pieces[0].createdAt, sessionId = pieces[0].sessionId!;
     const campaign: Campaign = {
       id: sessionId, name: campaignName.trim() || `Campaña ${new Date().toLocaleDateString("es-AR")}`,
       projects: pieces, directionName, approach, contentType, createdAt: date, updatedAt: date,
@@ -525,16 +525,14 @@ export function SocialStudio() {
     generationLock.current = true; setStartingGeneration(value.id); setPreparingReferencesId(value.id); setBusy(true); setError("");
     try {
       const requestSettings = value.generationSettings.modelPresetId ? await loadCatalogModel(value.generationSettings, value.generationSettings.modelPresetId, { reuseValidatedIdentity: false }) : regenerationSettings(value.generationSettings);
-      const adjustment = newScene ? "" : refinementOverride ?? correction ?? refinement;
-      const editSource = adjustment.trim() && value.composition.generatedImage ? { image: value.composition.generatedImage, productId: value.product.id, presetId: requestSettings.modelPresetId ?? null, stage: "campaign" as const } : undefined;
-      const requestPlan = referencePlan(value.product, value.composition.productImage, requestSettings, editSource);
+      const { adjustment, editSource, plan: requestPlan, input } = projectGenerationRequest(value, requestSettings, { newScene, refinement: refinementOverride ?? correction ?? refinement });
       const modelAssets = await collectModelAssets(requestPlan.referenceImages);
       const preparedReferences = await prepareSceneReferences(requestPlan.referenceImages, requestPlan.preparationPolicy, modelAssets);
       if (!studioMounted.current) return;
       setPreparingReferencesId(null);
       const task = await jsonRequest<{ requestPreview?: PreparedGenerationRequest; taskId: string; stage: "campaign"; model: SocialImageModel; productReferenceCount: number; totalProductImages: number }>("/api/social/generations", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestId: crypto.randomUUID(), productId: value.product.id, imageUrl: value.composition.productImage, brand: { name: value.brand.name, description: value.brand.description, direction: "", prohibited: value.brand.prohibited, instructions: "" }, format: value.composition.format, layout: value.composition.layout, brief: value.creativeBrief || instructions || "", refinement: adjustment, editSource, modelAssets, preparedReferences, generationSettings: requestSettings, expectedModel: requestPlan.model }),
+        body: JSON.stringify({ ...input, requestId: crypto.randomUUID(), modelAssets, preparedReferences }),
       });
       const pending: Project = { ...startGenerationVersion(value, { localEdit: editSource && requestSettings.editRegion ? { sourceImage: editSource.image, region: requestSettings.editRegion } : undefined, requestPreview: task.requestPreview, taskId: task.taskId, stage: "campaign", model: task.model, productReferenceCount: task.productReferenceCount, totalProductImages: task.totalProductImages, status: "pending" }, { instruction: adjustment, newScene }), generationSettings: requestSettings };
       setProject(current => current?.id === value.id ? { ...current, previousVersions: pending.previousVersions, version: pending.version, updatedAt: pending.updatedAt, generationSettings: requestSettings, generation: pending.generation, composition: { ...current.composition, aiReviewed: false } } : pending);
@@ -612,7 +610,7 @@ export function SocialStudio() {
       {tab === "creative" && <>
         {!product ? <div className="social-empty"><Sparkles /><h2>Empezá eligiendo las prendas.</h2><p>Después elegimos la persona y la dirección de arte, y creamos la primera imagen.</p><button className="social-primary" onClick={() => setTab("products")}>Explorar productos</button></div> : <>
           {!project && preparationStep === "person" && <PersonSetup products={selectedProducts.length ? selectedProducts : [product]} format={format} settings={generationSettings} disabled={busy || !!generation || !sessionReady} uploading={presetUploading} onChange={setGenerationSettings} onUploading={setPresetUploading} onError={setError} onBack={() => setTab("products")} onContinue={() => setPreparationStep("direction")} />}
-          {!project && preparationStep === "direction" && <ArtDirectionSetup brand={brand} product={product} productCount={editingProjectId && !batch.some(piece => piece.id === editingProjectId) ? 1 : selectedProducts.length || 1} image={image} format={format} instructions={instructions} directionName={directionName} directions={directions} settings={generationSettings} disabled={busy || !!generation || presetUploading || !sessionReady} editing={!!editingProjectId} onCreateDirection={createDirection} onDirection={applyDirection} onChange={setGenerationSettings} onError={setError} onImage={setImage} onBack={() => { if (editingProjectId && directionSource.current) { setProject(directionSource.current); setGenerationSettings(directionSource.current.generationSettings); setInstructions(directionSource.current.creativeBrief); setDirectionName(directionSource.current.concept.name); setEditingProjectId(null); directionSource.current = null; } else setPreparationStep("person"); }} onPrepare={() => void openEditor()} />}
+          {!project && preparationStep === "direction" && <ArtDirectionSetup products={selectedProducts} photos={garmentPhotos} onProduct={chooseArtProduct} brand={brand} product={product} productCount={editingProjectId && !batch.some(piece => piece.id === editingProjectId) ? 1 : selectedProducts.length || 1} image={image} format={format} instructions={instructions} directionName={directionName} directions={directions} settings={generationSettings} disabled={busy || !!generation || presetUploading || !sessionReady} editing={!!editingProjectId} onCreateDirection={createDirection} onDirection={applyDirection} onChange={setGenerationSettings} onError={setError} onImage={chooseArtPhoto} onBack={() => { if (editingProjectId && directionSource.current) { setProject(directionSource.current); setGenerationSettings(directionSource.current.generationSettings); setInstructions(directionSource.current.creativeBrief); setDirectionName(directionSource.current.concept.name); setEditingProjectId(null); directionSource.current = null; } else setPreparationStep("person"); }} onPrepare={() => void openEditor()} />}
           {project && !projectApproved && <ReviewWorkspace key={project.id} project={project} disabled={busy || !!generation || presetUploading} generating={imageGenerating} preparing={preparingReferencesId === project.id} refinement={refinement} action={reviewAction!} onRefinement={setRefinement} onGenerate={instruction => void generatePost(project, undefined, false, instruction)} onRegenerateScene={() => { setRefinement(""); void generatePost(project, undefined, true); }} onApprove={() => { updateComposition({ aiReviewed: true }); }} onBack={() => setTab("export")} onDirection={() => { directionSource.current = project; setEditingProjectId(project.id); setGenerationSettings(project.generationSettings); setInstructions(project.creativeBrief); setDirectionName(project.concept.name); setBrand(project.brand); setFormat(project.composition.format); setRefinement(""); setPreparationStep("direction"); setProject(null); }} onProject={next => { setProject(next); setGenerationSettings(next.generationSettings); }} onSettingsChange={next => { setGenerationSettings(next); setProject(current => current ? updateProjectCasting(current, next) : current); }} onUploading={setPresetUploading} onConsult={() => setGeneration({ id: project.generation!.taskId, projectId: project.id, model: project.generation!.model, stage: project.generation!.stage, localEdit: project.generation!.localEdit, sceneComposite: project.generation!.sceneComposite })} onError={setError} />}
           {project && projectApproved && <PostEditor onApplyDesign={activeCampaign && batch.length > 1 && batch.some(piece => piece.id === project.id) ? () => setDesignSource(project) : undefined} onUndoAppliedDesign={lastDesignApplication && lastDesignApplication.campaignId === activeCampaign?.id ? () => void undoCampaignDesign() : undefined} onContinue={() => setTab("export")} continueLabel="Volver a campaña" brandControl={brandSelector(true)} key={project.id} project={project} busy={busy} generating={Boolean(generation)} refinement={refinement} savedAt={projects.find((value) => value.id === project.id)?.updatedAt} onRefinement={setRefinement} onComposition={updateComposition} onProject={(patch) => setProject((current) => current ? { ...current, ...patch, updatedAt: new Date().toISOString() } : null)} onGenerate={() => { updateComposition({ aiReviewed: false }); void generatePost(); }} onBack={() => setTab("export")} onSave={() => saveProject()} onExport={exportImage} onProjectDownload={projectJson} onBackgroundUpload={async (file) => { try { updateComposition({ backgroundImage: await readAsset(file, 3_000_000) }); } catch (failure) { setError((failure as Error).message); } }} onNotice={setNotice} onError={setError} />}
         </>}

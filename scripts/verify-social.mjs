@@ -158,6 +158,8 @@ globalThis.document = oldDocument;
 console.log("Studio core: layers, undo, mask utilities, rendering and Shopify read-only transport passed.");
 const sceneModule = await import(await moduleUrl(new URL("../lib/social/scene-generation.ts", import.meta.url)));
 const generationModule = await import(await moduleUrl(new URL("../lib/social/generation.ts", import.meta.url)));
+const { createCampaignPieces } = await import(await moduleUrl(new URL("../lib/social/campaign-pieces.ts", import.meta.url)));
+const { projectGenerationRequest } = await import(await moduleUrl(new URL("../lib/social/project-request.ts", import.meta.url)));
 const referenceModule = await import(await moduleUrl(new URL("../lib/social/scene-references.ts", import.meta.url)));
 const workflowModule = await import(await moduleUrl(new URL("../lib/social/workflow.ts", import.meta.url)));
 const { reviewGenerationAction } = await import(await moduleUrl(new URL("../lib/social/review-action.ts", import.meta.url)));
@@ -275,10 +277,11 @@ const { POST } = await import(await moduleUrl(new URL("../app/api/social/generat
 const { GET } = await import(await moduleUrl(new URL("../app/api/social/generations/[id]/route.ts", import.meta.url)));
 let paidPosts = 0, uploadRequests = 0, statusReads = 0;
 const sentBodies = [], uploadedBuffers = [];
+const transportProducts = new Map([[sceneProduct.id, sceneProduct]]);
 globalThis.fetch = async (url, init = {}) => {
   url = String(url);
   if (url.includes(".myshopify.com") && url.endsWith("/admin/oauth/access_token")) return Response.json({ access_token: "test-token", expires_in: 86400 });
-  if (url.includes(".myshopify.com")) return Response.json({ data: { product: sceneProduct } });
+  if (url.includes(".myshopify.com")) { const id = JSON.parse(init.body).variables?.id; return Response.json({ data: { product: transportProducts.get(id) || sceneProduct } }); }
   if (url.endsWith("/uploads/request-url")) { uploadRequests++; return Response.json({ files: JSON.parse(init.body).files.map((_, i) => ({ upload_url: "https://upload.example.test/" + uploadRequests + "-" + i, asset_url: "https://cdn-magnific.com/" + uploadRequests + "-" + i + ".png", headers: {} })) }); }
   if (url.startsWith("https://upload.example.test/")) { uploadedBuffers.push(Buffer.from(init.body)); return new Response("", { status: 200 }); }
   if (url.endsWith("/nano-banana-pro") && init.method === "POST") { paidPosts++; sentBodies.push(JSON.parse(init.body)); return Response.json({ data: { task_id: crypto.randomUUID(), status: "CREATED" } }); }
@@ -327,6 +330,41 @@ const paidBeforeGet = paidPosts;
 const queried = await GET(new Request("http://localhost/api/social/generations/existing-task?model=nano-banana-pro"), { params: Promise.resolve({ id: "existing-task" }) });
 assert.equal(queried.status, 200); assert.equal(paidPosts, paidBeforeGet); assert(statusReads > 0);
 console.log("API/transport: all 13 presets generate the art-directed scene without approvals, Shopify clothing replacement, immutable facial bytes, idempotency, pre-upload source guards, zero-generation preview, delta edits and read-only existing-task recovery passed. Provider calls mocked.");
+
+// The first and subsequent batch pieces use exactly the same request as generating each alone.
+const parityProducts = [1, 2, 3].map(number => schema.productSchema.parse({ ...sceneProduct, id: "gid://shopify/Product/120" + number, title: "Prenda " + number, images: { ...sceneProduct.images, nodes: [0, 1].map(view => ({ ...sceneProduct.images.nodes[0], id: "photo-" + number + "-" + view, url: "https://cdn.shopify.com/s/files/1/parity-" + number + "-" + view + ".png" })) } }));
+parityProducts.forEach(item => transportProducts.set(item.id, item));
+const sharedSettings = { ...presetSettings[0], editRegion: { x: .1, y: .1, width: .2, height: .3 }, directionAdjustment: "Luz suave", artReferences: [{ id: "art", name: "Luz editorial", role: "style", image: pngFixture }], garmentReferences: { productId: parityProducts[0].id, urls: [parityProducts[0].images.nodes[1].url] } };
+const settingsJSON = JSON.stringify(sharedSettings);
+const campaignInput = { products: parityProducts, primaryProduct: parityProducts[1], primaryImage: parityProducts[1].images.nodes[1].url, photos: { [parityProducts[0].id]: parityProducts[0].images.nodes[0].url, [parityProducts[2].id]: parityProducts[2].images.nodes[1].url }, brand: SADAELS, format: "portrait", settings: sharedSettings, brief: masterDirection, directionName: "Prueba de lote", contentType: "Campaña editorial", approach: "Editorial", textMode: "none", customText: "" };
+const parityPieces = createCampaignPieces(campaignInput);
+assert.deepEqual(parityPieces.map(piece => piece.product.id), parityProducts.map(item => item.id));
+assert.equal(parityPieces[1].composition.productImage, parityProducts[1].images.nodes[1].url);
+assert.equal(parityPieces[2].composition.productImage, parityProducts[2].images.nodes[1].url);
+for (const piece of parityPieces) {
+  const alone = createCampaignPieces({ ...campaignInput, products: [piece.product], primaryProduct: piece.product, primaryImage: piece.composition.productImage })[0];
+  const batchRequest = projectGenerationRequest(piece, piece.generationSettings, { newScene: true }), singleRequest = projectGenerationRequest(alone, alone.generationSettings, { newScene: true });
+  assert.deepEqual(batchRequest.input, singleRequest.input); assert.deepEqual(batchRequest.plan, singleRequest.plan);
+  assert.equal(piece.generationSettings.editRegion, null); assert.equal(piece.generationSettings.modelPresetId, people[0].id);
+  if (piece.product.id !== parityProducts[0].id) assert.equal(piece.generationSettings.garmentReferences, undefined, "Another garment's photo settings cannot leak into this piece");
+  const beforeCalls = paidPosts, beforeBytes = uploadedBuffers.length;
+  const response = await POST(requestFor({ ...batchRequest.input, requestId: crypto.randomUUID(), modelAssets: await assetsFor(batchRequest.plan), preparedReferences: preparedFor(batchRequest.plan) }));
+  assert.equal(response.status, 200); const receipt = await response.json();
+  assert.equal(paidPosts, beforeCalls + 1); assert.equal(receipt.requestPreview.referencePreparation.presetId, people[0].id); assert.equal(receipt.requestPreview.referencePreparation.faceMasterReference, 1);
+  assert.deepEqual(uploadedBuffers[beforeBytes], await readFile(new URL("../public" + people[0].faceDetail, import.meta.url)), "The first and every subsequent piece upload the same original facial bytes");
+  const batchBody = sentBodies.at(-1);
+  const singleResponse = await POST(requestFor({ ...singleRequest.input, requestId: crypto.randomUUID(), modelAssets: await assetsFor(singleRequest.plan), preparedReferences: preparedFor(singleRequest.plan) }));
+  assert.equal(singleResponse.status, 200); const singleBody = sentBodies.at(-1);
+  assert.equal(batchBody.prompt, singleBody.prompt); assert.equal(batchBody.resolution, "2K"); assert.equal(batchBody.aspect_ratio, singleBody.aspect_ratio);
+  assert.deepEqual(batchBody.reference_images.map(({ text, mime_type }) => ({ text, mime_type })), singleBody.reference_images.map(({ text, mime_type }) => ({ text, mime_type })));
+}
+assert.equal(JSON.stringify(sharedSettings), settingsJSON);
+parityPieces[0].generationSettings.artReferences[0].name = "Cambio local";
+assert.equal(parityPieces[1].generationSettings.artReferences[0].name, "Luz editorial", "Queued settings do not share mutable reference objects");
+assert.throws(() => createCampaignPieces({ ...campaignInput, primaryImage: parityProducts[0].images.nodes[0].url }));
+assert.throws(() => projectGenerationRequest(parityPieces[1], sharedSettings, { newScene: true }), /otra prenda/);
+assert.equal(projectGenerationRequest({ ...parityPieces[1], creativeBrief: "" }, parityPieces[1].generationSettings, { newScene: true }).input.brief, "", "An unrelated UI direction cannot replace the saved brief");
+console.log("Batch parity: 3 different products, first and subsequent requests equal to individual generation, original face bytes, own garment photos, isolated settings, art direction, 2K and reference roles passed with mocked provider calls.");
 
 // Local library and histories remain editable and durable.
 const directionsModule = await import(await moduleUrl(new URL("../lib/social/art-direction-library.ts", import.meta.url)));

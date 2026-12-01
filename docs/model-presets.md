@@ -20,6 +20,8 @@ El preset seleccionado define el rostro, pelo, detalles de piel, complexión y p
 
 No hay pruebas de vestuario, entrenamientos, confirmación previa de referencias ni aprobación de la primera imagen para continuar. El batch crea las composiciones pendientes y permite abrir cualquier pieza. La descarga no exige marcar una aprobación.
 
+Individual y lote usan el mismo armado de solicitud y el mismo modelo a 2K. Las configuraciones de cada pieza son independientes: comparten el preset y la dirección elegidos, pero las fotos de la prenda quedan vinculadas a su producto. Las pruebas comparan la primera pieza y las siguientes con sus equivalentes individuales, incluidos bytes del rostro, prompt, roles, resolución y relación de aspecto; esto valida las entradas, no la fidelidad visual de una salida generada.
+
 ## Ropa de Shopify
 
 Por defecto se usa únicamente la foto principal elegida. Las vistas adicionales se seleccionan explícitamente y deben mostrar la misma prenda y el mismo color.

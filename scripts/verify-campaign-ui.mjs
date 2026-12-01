@@ -71,6 +71,8 @@ try {
   assert(!artHTML.includes(master)); assert(artHTML.includes(change)); assert(artHTML.includes("Generar 2 composiciones")); assert(artHTML.includes("Nueva dirección de arte"));
   const threeProductsHTML = render(ArtDirectionSetup, { ...artProps, productCount: 3 });
   assert(threeProductsHTML.includes("Generar 3 composiciones")); assert(threeProductsHTML.includes("Cada imagen usa créditos"));
+  const garmentChoicesHTML = render(ArtDirectionSetup, { ...artProps, products: [product, { ...product, id: "other-product", title: "Otra prenda" }], photos: {}, onProduct: noop });
+  assert(garmentChoicesHTML.includes("Fotos de cada prenda")); assert(garmentChoicesHTML.includes("Elegir foto de Otra prenda"));
   const singleProductHTML = render(ArtDirectionSetup, { ...artProps, productCount: 1 });
   assert(singleProductHTML.includes("Generar composición")); assert(!singleProductHTML.includes("Generar 2 composiciones"));
   const editingDirectionHTML = render(ArtDirectionSetup, { ...artProps, productCount: 3, editing: true });
@@ -116,6 +118,10 @@ try {
   form.props.onSubmit({ preventDefault: noop }); assert.deepEqual(submitted, ["Cambiar pose, expresión, fondo y encuadre"]);
   ChangeRequestForm({ ...changeProps, disabled: true }).props.onSubmit({ preventDefault: noop }); assert.equal(submitted.length, 1);
   nodes(form).find(node => node.type === "button" && node.props.children === "Cancelar").props.onClick(); assert.equal(canceled, 1); assert.equal(submitted.length, 1);
+  let identityDraft = "", identityRegionClears = 0;
+  const identityForm = ChangeRequestForm({ ...changeProps, presetName: "Ingrid", onChange: value => { identityDraft = value; }, onPresetCorrection: () => { identityRegionClears++; } });
+  nodes(identityForm).find(node => node.type === "button" && node.props.children === "Corregir persona del preset").props.onClick();
+  assert(identityDraft.includes("preset Ingrid")); assert(identityDraft.includes("Conservar exactamente la prenda")); assert(identityDraft.includes("pose, encuadre, fondo")); assert.equal(identityRegionClears, 1); assert.equal(submitted.length, 1, "The suggestion only stages a correction and never starts a paid generation");
   assert.equal(network, 0);
   console.log("Direct scene UI: five-step flow, original preset selection, new structured art directions, no fitting dialogs, composition approval and editing, large gallery, independent piece access, free-form adjustments, pending-task recovery, download without approval and hidden master prompts passed. Zero network calls; browser layout not certified.");
 } catch (error) { console.error(error.message); process.exitCode = 1; }
