@@ -1,12 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { FileClock, Film, ImageIcon, Layers3, PencilLine, RefreshCw, Search, Sparkles, Check, FolderOpen, PlusCircle, Clapperboard, LayoutGrid, Palette, Images, Settings2 } from "lucide-react";
+import { Check, CircleAlert, Copy, Plus, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
+import { AppNav } from "@/components/AppNav";
+import { StepBar } from "@/components/social/StepBar";
+import "./campaigns.css";
+import "./editor.css";
 import { SADAELS, SADAELS_DAYLIGHT } from "@/lib/social/brands";
 import { brandSchema, generationSettingsSchema, projectSchema, type Brand, type Composition, type Product, type Project, type SocialImageModel, formats } from "@/lib/social/schema";
 import { createCampaignPieces } from "@/lib/social/campaign-pieces";
 import { projectGenerationRequest } from "@/lib/social/project-request";
+import { campaignLookImage, campaignLookSource, withCampaignLook } from "@/lib/social/campaign-look";
 import { BUILT_IN_DIRECTIONS, type ArtDirection } from "@/lib/social/directions";
 import { generationFailureMessage } from "@/lib/social/generation-errors";
 import { recoverResultImage } from "@/lib/social/recover-result";
@@ -21,6 +25,7 @@ import { ArtDirectionSetup } from "@/components/social/ArtDirectionSetup";
 import { ReviewWorkspace } from "@/components/social/ReviewWorkspace";
 import { artDirectionSettings, campaignWithArtDirection } from "@/lib/social/art-direction";
 import { loadArtDirections, upsertArtDirection } from "@/lib/social/art-direction-library";
+import { loadDirectionPreviews, saveDirectionPreview, type DirectionPreviews } from "@/lib/social/direction-previews";
 import { campaignWorkflow, pieceWorkflow } from "@/lib/social/workflow";
 import { FlowProgress } from "@/components/social/FlowProgress";
 import { CampaignBoard } from "@/components/social/CampaignBoard";
@@ -53,6 +58,17 @@ async function jsonRequest<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+function storeError(message: string) {
+  return message.includes("SHOPIFY_") ? "Todavía no hay una tienda conectada. Para ver tus productos hay que cargar las claves de Shopify en la configuración de Lumina." : `No pudimos leer tu tienda. ${message}`;
+}
+
+function productPrice(product: Product, currency: string) {
+  const price = product.variants.nodes[0]?.price;
+  if (!price) return "";
+  try { return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: Number(price) % 1 ? 2 : 0 }).format(Number(price)); }
+  catch { return `${price} ${currency}`; }
+}
+
 async function readAsset(file: File, max = 1_000_000) {
   if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > max) throw new Error(`Usá PNG, JPG o WebP de hasta ${Math.round(max / 1_000_000)} MB.`);
   return new Promise<string>((resolve, reject) => {
@@ -70,6 +86,7 @@ export function SocialStudio() {
   const [search, setSearch] = useState(""), [appliedSearch, setAppliedSearch] = useState("");
   const [collection, setCollection] = useState("");
   const [refresh, setRefresh] = useState(0), [cursor, setCursor] = useState<string | null>(null);
+  const [catalogError, setCatalogError] = useState("");
   const [loading, setLoading] = useState(true), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [product, setProduct] = useState<Product | null>(null), [image, setImage] = useState("");
   const [format, setFormat] = useState<Composition["format"]>("portrait");
@@ -78,6 +95,15 @@ export function SocialStudio() {
   const [instructions, setInstructions] = useState("");
   const [generationSettings, setGenerationSettings] = useState(() => generationSettingsSchema.parse({ creativeMode: "new-model" }));
   const [refinement, setRefinement] = useState("");
+  const [followLook, setFollowLook] = useState(true);
+  const [personByProduct, setPersonByProduct] = useState<Record<string, string>>({});
+  // Thumbnails that show what each art direction looks like.
+  const [directionPreviews, setDirectionPreviews] = useState<DirectionPreviews>({});
+  const previewsRef = useRef<DirectionPreviews>({}), previewQueue = useRef(Promise.resolve());
+  function storePreview(name: string, src: string, replace: boolean) {
+    previewQueue.current = previewQueue.current.then(async () => { const next = await saveDirectionPreview(previewsRef.current, name, src, replace); if (next !== previewsRef.current) { previewsRef.current = next; setDirectionPreviews(next); } }).catch(() => undefined);
+  }
+  useEffect(() => { let cancelled = false; void loadDirectionPreviews().then(saved => { if (cancelled) return; previewsRef.current = { ...saved, ...previewsRef.current }; setDirectionPreviews(previewsRef.current); }).catch(() => undefined); return () => { cancelled = true; }; }, []);
   const [campaignOptionsOpen, setCampaignOptionsOpen] = useState(false);
   const [preparationStep, setPreparationStep] = useState<"person" | "direction">("person");
   const directionSource = useRef<Project | null>(null);
@@ -112,6 +138,8 @@ export function SocialStudio() {
   const campaignGuide = campaignWorkflow(visibleBatch);
   const projectApproved = !!project && pieceWorkflow(project).phase === "approved";
 
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("vista") === "marca") setTab("brand"); }, []);
+
   useEffect(() => {
     let stopped = false;
     void Promise.all([loadSocialStorage(), loadSessionData("directions")]).then(async ([local, looks]) => {
@@ -130,7 +158,7 @@ export function SocialStudio() {
         const value = local.pending;
         setProject(value); setProduct(value.product); setImage(value.composition.productImage); setTab("creative");
         setGeneration({ id: value.generation!.taskId, projectId: value.id, model: value.generation!.model, stage: value.generation!.stage, localEdit: value.generation!.localEdit, sceneComposite: value.generation!.sceneComposite });
-        setNotice("Consultando la tarea pendiente. No se inicia otra generación ni se gastan créditos nuevos.");
+        setNotice("Retomamos la imagen que estaba en curso. No usa créditos nuevos.");
       }
       setSessionReady(true);
     }).catch(() => setError("No se pudo recuperar la sesión. Las copias guardadas se conservaron."));
@@ -159,14 +187,14 @@ export function SocialStudio() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true); setError("");
+    setLoading(true); setCatalogError("");
     const query = new URLSearchParams();
     if (appliedSearch) query.set("search", appliedSearch);
     if (collection) query.set("collection", collection);
     if (cursor) query.set("after", cursor);
     void jsonRequest<Catalog>(`/api/social/catalog?${query}`, { signal: controller.signal }).then((data) => {
       if (!controller.signal.aborted) setCatalog((previous) => ({ ...data, products: cursor ? [...previous.products, ...data.products] : data.products }));
-    }).catch((e: Error) => { if (!controller.signal.aborted) setError(e.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    }).catch((e: Error) => { if (!controller.signal.aborted) setCatalogError(e.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [appliedSearch, collection, cursor, refresh]);
 
@@ -179,7 +207,7 @@ export function SocialStudio() {
         all.push(...data.nodes); after = data.pageInfo.hasNextPage ? data.pageInfo.endCursor : null;
       } while (after && !controller.signal.aborted);
       if (!controller.signal.aborted) setCollections(all);
-    })().catch((e: Error) => { if (!controller.signal.aborted) setNotice(`Colecciones: ${e.message}`); });
+    })().catch((e: Error) => { if (!controller.signal.aborted) setCatalogError(current => current || e.message); });
     return () => controller.abort();
   }, [refresh]);
 
@@ -196,7 +224,7 @@ export function SocialStudio() {
           if (!task.hasImage) throw new Error("Magnific terminó sin devolver una imagen.");
           recoveringResult = true;
           setProject(current => current?.id === generation.projectId && current.generation ? { ...current, generation: { ...current.generation, resultAvailable: true, downloadError: undefined } } : current);
-          let data = await recoverResultImage(generation.id, generation.model, { signal: controller.signal, onRetry: attempt => setNotice("Reintentando la descarga (" + attempt + "/3). Se consulta la misma tarea; no se genera otra imagen.") });
+          let data = await recoverResultImage(generation.id, generation.model, { signal: controller.signal, onRetry: attempt => setNotice("Reintentando la descarga (" + attempt + " de 3). No usa créditos.") });
           recoveringResult = false;
           let sceneComposite = generation.sceneComposite;
           try {
@@ -215,7 +243,7 @@ export function SocialStudio() {
           setProject((current) => current?.id === generation.projectId ? checkpointProject({ ...current, updatedAt: new Date().toISOString(), generation: { ...current.generation, sceneComposite, taskId: generation.id, model: generation.model, stage: generation.stage ?? current.generation?.stage, status: "completed", resultAvailable: true, downloadError: undefined }, composition: { ...current.composition, generatedImage: data, aiReviewed: false } }) : current);
           setGenerationQueue(current => current.length && generation.stage === "fitting" ? [] : current);
           try { await clearPendingProject(); } catch { /* Download remains available. */ }
-          setNotice("Posteo generado con Magnific. Compará la prenda con el original antes de descargar; el texto y el logo siguen editables."); setGeneration(null);
+          setNotice("Tu imagen está lista."); setGeneration(null);
         } else if (task.status === "failed") {
           setProject((current) => current?.id === generation.projectId ? { ...current, generation: { ...current.generation, taskId: generation.id, model: generation.model, status: "failed", failureReason: task.failureReason } } : current);
           try { await clearPendingProject(); } catch { /* Keep visible failure. */ }
@@ -251,7 +279,7 @@ export function SocialStudio() {
       setProduct((current) => current?.id === id ? data.product : current);
       setSelectedProducts(current => current.map(item => item.id === id ? data.product : item));
       setImage((current) => data.product.images.nodes.some((asset) => asset.url === current) ? current : data.product.images.nodes[0]?.url || "");
-    }).catch((failure: Error) => { if (!controller.signal.aborted) setNotice(`No se pudieron completar las fotos: ${failure.message}`); });
+    }).catch((failure: Error) => { if (!controller.signal.aborted) setNotice(storeError(failure.message)); });
     return () => controller.abort();
   }, [product?.id, Boolean(project)]);
 
@@ -299,7 +327,7 @@ export function SocialStudio() {
   async function saveCampaign() {
     if (busy || !sessionReady) return;
     setBusy(true); setError("");
-    try { await flushCampaign(); setNotice("Campaña guardada. Podés volver a abrirla desde Mis campañas."); }
+    try { await flushCampaign(); setNotice("Campaña guardada."); }
     catch { setCampaignSaveState("error"); setError("No se pudo guardar la campaña. Conservá tus proyectos antes de cerrar."); }
     finally { setBusy(false); }
   }
@@ -391,7 +419,7 @@ export function SocialStudio() {
     try {
       await flushCampaign();
       setActiveCampaign(null); setBatch([]); setProject(null); setProduct(null); setImage("");
-      setSelectedProducts([]); setGarmentPhotos({}); setEditingProjectId(null); setCampaignName(""); setRefinement("");
+      setSelectedProducts([]); setGarmentPhotos({}); setPersonByProduct({}); setEditingProjectId(null); setCampaignName(""); setRefinement("");
       setInstructions(""); setDirectionName(""); setApproach("Automático"); setContentType("Campaña editorial");
       setGenerationSettings(generationSettingsSchema.parse({ creativeMode: "new-model" })); setTextMode("none"); setCustomText(""); setTab("products");
     } catch { setCampaignSaveState("error"); setError("No se pudo guardar la campaña actual. Reintentá antes de crear otra."); }
@@ -400,7 +428,7 @@ export function SocialStudio() {
 
   async function openEditor() {
     if (!product || !image || !sessionReady || busy || presetUploading || generation || generationQueue.length) return;
-    if (generationSettings.creativeMode !== "garment" && !generationSettings.modelPresetId) { setError("Elegí un preset antes de generar."); return; }
+    if (generationSettings.creativeMode !== "garment" && !generationSettings.modelPresetId) { setError("Elegí una persona antes de generar."); return; }
     if (editingProjectId) {
       const source = directionSource.current?.id === editingProjectId ? directionSource.current : batch.find(piece => piece.id === editingProjectId);
       if (source) {
@@ -413,6 +441,8 @@ export function SocialStudio() {
     let pieces: Project[];
     try {
       pieces = createCampaignPieces({ products: selectedProducts.length ? selectedProducts : [product], primaryProduct: product, primaryImage: image, photos: garmentPhotos, brand, format, settings: generationSettings, brief: instructions, directionName, contentType, approach, textMode, customText });
+      // Each garment can have its own person; the rest keep the campaign's person.
+      if (generationSettings.creativeMode !== "garment") pieces = await Promise.all(pieces.map(async piece => { const presetId = personByProduct[piece.product.id]; return presetId && presetId !== piece.generationSettings.modelPresetId ? { ...piece, generationSettings: await loadCatalogModel(piece.generationSettings, presetId) } : piece; }));
     } catch (error) { setError(error instanceof Error ? error.message : "No se pudieron preparar las prendas."); return; }
     const date = pieces[0].createdAt, sessionId = pieces[0].sessionId!;
     const campaign: Campaign = {
@@ -429,7 +459,7 @@ export function SocialStudio() {
       setBatch(pieces); setProject(pieces[0]); setProduct(pieces[0].product); setImage(pieces[0].composition.productImage);
       if (pieces.length > 1) {
         setTab("export"); setRefinement(""); setGenerationQueue(campaignWorkflow(pieces).generateIds);
-        setNotice("Iniciando el lote de " + pieces.length + " composiciones. Se genera una imagen por prenda, con el preset y la dirección de arte elegidos.");
+        setNotice("Creando " + pieces.length + " imágenes, una por prenda.");
       } else {
         setTab("creative"); await generatePost(pieces[0], undefined, true);
       }
@@ -442,6 +472,8 @@ export function SocialStudio() {
     catch (e) { setError(e instanceof Error ? e.message : "No se pudo descargar la campaña."); }
     finally { setBusy(false); }
   }
+  // The first finished image of a direction becomes its preview, if it has none yet.
+  useEffect(() => { for (const piece of batch) { const name = piece.concept.name, image = piece.composition.generatedImage; if (image && name && name !== "Dirección de la sesión" && !previewsRef.current[name]) storePreview(name, image, false); } }, [batch]);
   function applyDirection(direction: ArtDirection) {
     setInstructions(direction.instructions);
     setApproach(direction.approach);
@@ -452,12 +484,14 @@ export function SocialStudio() {
   async function createDirection(direction: ArtDirection) {
     const next = upsertArtDirection(directions, direction);
     await saveSessionData("directions", next);
-    setDirections(next); applyDirection(direction); setNotice("Nueva dirección de arte guardada y seleccionada.");
+    setDirections(next); applyDirection(direction); setNotice("Dirección de arte guardada.");
+    const firstReference = direction.generationSettings?.artReferences[0]?.image;
+    if (firstReference) storePreview(direction.name, firstReference, true);
   }
   async function saveDirection(name = directionName) {
     if (!name.trim()) { setError("Escribí un nombre para la dirección de arte."); return; }
     const next = [...directions.filter(d => d.name !== name.trim()), { name: name.trim(), instructions: project?.creativeBrief ?? instructions, approach, contentType, generationSettings: generationSettingsSchema.parse({ creativeMode: "garment", artReferences: (project?.generationSettings ?? generationSettings).artReferences, directionAdjustment: (project?.generationSettings ?? generationSettings).directionAdjustment }) }];
-    try { await saveSessionData("directions", next); setDirections(next); setNotice("Dirección de arte guardada en este navegador."); }
+    try { await saveSessionData("directions", next); setDirections(next); setNotice("Estilo guardado."); if (project?.composition.generatedImage) storePreview(name.trim(), project.composition.generatedImage, true); }
     catch { setError("No se pudo guardar la dirección de arte."); }
   }
   async function saveProject(value = project) {
@@ -467,43 +501,43 @@ export function SocialStudio() {
     try {
       const parsed = projectSchema.parse(value);
       await saveStoredProject(parsed);
-      setProjects((current) => [parsed, ...current.filter((p) => p.id !== parsed.id)]); setError(""); setNotice("Proyecto guardado. Podés retomarlo desde Mis creaciones."); return true;
+      setProjects((current) => [parsed, ...current.filter((p) => p.id !== parsed.id)]); setError(""); setNotice("Guardado en Creaciones."); return true;
     } catch { setError("No se pudo guardar el proyecto. Revisá el espacio o los permisos del navegador; descargá el JSON como respaldo."); return false; }
     finally { storageLock.current = false; setBusy(false); }
   }
   async function deleteProject(value: Project) {
     if (!storageReady || storageLock.current) return;
-    if (!window.confirm(`¿Eliminar "${value.concept.name}" de Mis creaciones? Se borrará la copia guardada en este navegador. Esta acción no se puede deshacer.`)) return;
+    if (!window.confirm(`¿Eliminar "${value.concept.name}" de tus creaciones? Se borrará la copia guardada en este navegador. Esta acción no se puede deshacer.`)) return;
     storageLock.current = true; setBusy(true);
     try {
       await deleteStoredProject(value.id);
       setProjects((current) => current.filter((saved) => saved.id !== value.id)); setError("");
-      setNotice("Creación eliminada. Se liberó el espacio de su copia guardada.");
+      setNotice("Creación eliminada.");
     } catch { setError("No se pudo eliminar la creación. Probá de nuevo."); }
     finally { storageLock.current = false; setBusy(false); }
   }
   async function exportImage(kind: "png" | "jpeg") {
     if (!project) return;
     setBusy(true); setError("");
-    try { await downloadComposition(project.composition, project.brand, `${project.brand.name}-${project.product.title}-${project.concept.name}`, kind); setNotice("Imagen descargada. No se publicó ni se subió a Shopify."); }
+    try { await downloadComposition(project.composition, project.brand, `${project.brand.name}-${project.product.title}-${project.concept.name}`, kind); setNotice("Imagen descargada."); }
     catch (e) { setError(e instanceof Error ? e.message : "No se pudo exportar."); } finally { setBusy(false); }
   }
   async function saveBrand(value = brand) {
     if (!storageReady || storageLock.current) return;
     storageLock.current = true; setBusy(true);
-    try { const parsed = brandSchema.parse(value); await saveStoredBrand(parsed); setBrand(parsed); setBrands((current) => current.some((item) => item.id === parsed.id) ? current.map((item) => item.id === parsed.id ? parsed : item) : [...current, parsed]); setError(""); setNotice("Brand Kit guardado en este navegador. Disponible en el brief y en el editor."); }
-    catch { setError("No se pudo guardar el Brand Kit. Revisá los campos y los permisos del navegador."); }
+    try { const parsed = brandSchema.parse(value); await saveStoredBrand(parsed); setBrand(parsed); setBrands((current) => current.some((item) => item.id === parsed.id) ? current.map((item) => item.id === parsed.id ? parsed : item) : [...current, parsed]); setError(""); setNotice("Marca guardada."); }
+    catch { setError("No se pudo guardar la marca. Revisá los campos y los permisos del navegador."); }
     finally { storageLock.current = false; setBusy(false); }
   }
   async function deleteBrand() {
     if (!storageReady || storageLock.current || generation) return;
-    if (!window.confirm(`¿Eliminar "${brand.name}"? Se quitará de tus Brand Kits. Los proyectos existentes conservarán su copia. Los cambios sin guardar de este kit se perderán.`)) return;
+    if (!window.confirm(`¿Eliminar "${brand.name}"? Tus campañas conservan su copia. Los cambios sin guardar se pierden.`)) return;
     storageLock.current = true; setBusy(true);
     try {
       const remaining = await deleteStoredBrand(brand.id);
       setBrands(remaining); setBrand(remaining[0]); setError("");
-      setNotice("Brand Kit eliminado. Los proyectos existentes conservan su identidad.");
-    } catch (error) { setError(error instanceof Error ? error.message : "No se pudo eliminar el Brand Kit."); }
+      setNotice("Marca eliminada.");
+    } catch (error) { setError(error instanceof Error ? error.message : "No se pudo eliminar la marca."); }
     finally { storageLock.current = false; setBusy(false); }
   }
   function selectBrand(id: string, inEditor = false) {
@@ -514,27 +548,59 @@ export function SocialStudio() {
   }
   function brandSelector(inEditor = false) {
     const selected = inEditor && project ? project.brand : brand;
-    return <label>Marca<select disabled={!storageReady || busy || !!generation} value={selected.id} onChange={(event) => selectBrand(event.target.value, inEditor)}>{!brands.some((item) => item.id === selected.id) && <option value={selected.id}>{selected.name} (del proyecto)</option>}{brands.map((item, index) => <option key={item.id} value={item.id}>{index + 1}. {item.name}</option>)}</select><span className="post-field-hint">{inEditor ? "Logo, tipografía y colores. Las capas se editan por separado." : "Identidad fija de marca. El brief se define en la sesión."}</span></label>;
+    return <label>Marca<select disabled={!storageReady || busy || !!generation} value={selected.id} onChange={(event) => selectBrand(event.target.value, inEditor)}>{!brands.some((item) => item.id === selected.id) && <option value={selected.id}>{selected.name} (del proyecto)</option>}{brands.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>;
   }
+  /** Prepares the references of one piece and starts its image. Changes no screen state, so several pieces can be sent one after another. */
+  async function submitScene(value: Project, pieces: Project[], requestedChange: string | undefined, newScene: boolean, onPrepared: () => boolean = () => true) {
+    const requestSettings = value.generationSettings.modelPresetId ? await loadCatalogModel(value.generationSettings, value.generationSettings.modelPresetId, { reuseValidatedIdentity: false }) : regenerationSettings(value.generationSettings);
+    // A new scene follows the look of an image already made for this campaign. Adjustments start from their own image.
+    const isAdjustment = !newScene && !!requestedChange?.trim() && !!value.composition.generatedImage;
+    const pieceIndex = pieces.findIndex(piece => piece.id === value.id);
+    const lookSource = followLook && !isAdjustment && pieceIndex >= 0 ? campaignLookSource(pieces, value.id) : null;
+    const lookImage = lookSource ? await campaignLookImage(lookSource.composition.generatedImage!).catch(() => null) : null;
+    const sentSettings = lookSource && lookImage ? withCampaignLook(requestSettings, lookImage, lookSource.product.title) : requestSettings;
+    const { adjustment, editSource, plan: requestPlan, input } = projectGenerationRequest(value, sentSettings, { newScene, refinement: requestedChange });
+    const modelAssets = await collectModelAssets(requestPlan.referenceImages);
+    const preparedReferences = await prepareSceneReferences(requestPlan.referenceImages, requestPlan.preparationPolicy, modelAssets);
+    if (!onPrepared()) return null;
+    const task = await jsonRequest<{ requestPreview?: PreparedGenerationRequest; taskId: string; stage: "campaign"; model: SocialImageModel; productReferenceCount: number; totalProductImages: number }>("/api/social/generations", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...input, variation: Math.max(0, pieceIndex), requestId: crypto.randomUUID(), modelAssets, preparedReferences }),
+    });
+    const pending: Project = { ...startGenerationVersion(value, { localEdit: editSource && requestSettings.editRegion ? { sourceImage: editSource.image, region: requestSettings.editRegion } : undefined, requestPreview: task.requestPreview, taskId: task.taskId, stage: "campaign", model: task.model, productReferenceCount: task.productReferenceCount, totalProductImages: task.totalProductImages, status: "pending" }, { instruction: adjustment, newScene }), generationSettings: requestSettings };
+    return { pending, requestSettings, task };
+  }
+
+  // Pieces sent ahead: once the campaign has its look, the rest of the images start together and are made at the same time.
+  const aheadIds = useRef(new Set<string>()), aheadTried = useRef(new Set<string>());
+  const [aheadTick, setAheadTick] = useState(0);
+  async function submitAhead(ids: string[]) {
+    const pieces = visibleBatch;
+    ids.forEach(id => { aheadIds.current.add(id); aheadTried.current.add(id); });
+    setNotice(`Enviamos ${ids.length} imágenes juntas para que se creen al mismo tiempo.`);
+    for (const id of ids) {
+      const value = pieces.find(piece => piece.id === id);
+      try {
+        if (value && studioMounted.current && pieceWorkflow(value).phase === "scene-needed") {
+          const submitted = await submitScene(value, pieces, "", true);
+          if (submitted) setBatch(current => current.map(piece => piece.id === id ? submitted.pending : piece));
+        }
+      } catch { /* This piece is made later, one at a time, and shows its own error then. */ }
+      finally { aheadIds.current.delete(id); setAheadTick(tick => tick + 1); }
+    }
+  }
+
   async function generatePost(value = project, correction?: string, newScene = false, refinementOverride?: string) {
     if (!value || generationLock.current || generation || presetUploading) return;
     if (value.generation?.status === "pending" && !(newScene && value.generation.resultAvailable && value.generation.downloadError)) {
       setProject(value); setGeneration({ id: value.generation.taskId, projectId: value.id, model: value.generation.model, stage: value.generation.stage, localEdit: value.generation.localEdit, sceneComposite: value.generation.sceneComposite });
-      setNotice("Consultando la tarea existente. No se crea otra imagen."); return;
+      setNotice("Consultando el resultado. No usa créditos."); return;
     }
     generationLock.current = true; setStartingGeneration(value.id); setPreparingReferencesId(value.id); setBusy(true); setError("");
     try {
-      const requestSettings = value.generationSettings.modelPresetId ? await loadCatalogModel(value.generationSettings, value.generationSettings.modelPresetId, { reuseValidatedIdentity: false }) : regenerationSettings(value.generationSettings);
-      const { adjustment, editSource, plan: requestPlan, input } = projectGenerationRequest(value, requestSettings, { newScene, refinement: refinementOverride ?? correction ?? refinement });
-      const modelAssets = await collectModelAssets(requestPlan.referenceImages);
-      const preparedReferences = await prepareSceneReferences(requestPlan.referenceImages, requestPlan.preparationPolicy, modelAssets);
-      if (!studioMounted.current) return;
-      setPreparingReferencesId(null);
-      const task = await jsonRequest<{ requestPreview?: PreparedGenerationRequest; taskId: string; stage: "campaign"; model: SocialImageModel; productReferenceCount: number; totalProductImages: number }>("/api/social/generations", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...input, requestId: crypto.randomUUID(), modelAssets, preparedReferences }),
-      });
-      const pending: Project = { ...startGenerationVersion(value, { localEdit: editSource && requestSettings.editRegion ? { sourceImage: editSource.image, region: requestSettings.editRegion } : undefined, requestPreview: task.requestPreview, taskId: task.taskId, stage: "campaign", model: task.model, productReferenceCount: task.productReferenceCount, totalProductImages: task.totalProductImages, status: "pending" }, { instruction: adjustment, newScene }), generationSettings: requestSettings };
+      const submitted = await submitScene(value, visibleBatch, refinementOverride ?? correction ?? refinement, newScene, () => { if (!studioMounted.current) return false; setPreparingReferencesId(null); return true; });
+      if (!submitted) return;
+      const { pending, requestSettings, task } = submitted;
       setProject(current => current?.id === value.id ? { ...current, previousVersions: pending.previousVersions, version: pending.version, updatedAt: pending.updatedAt, generationSettings: requestSettings, generation: pending.generation, composition: { ...current.composition, aiReviewed: false } } : pending);
       setGeneration({ id: task.taskId, projectId: value.id, model: task.model, stage: "campaign", localEdit: pending.generation?.localEdit }); setRefinement("");
       try { await savePendingProject(pending); } catch { setNotice("La tarea " + task.taskId + " se inició. Conservá esta página: no se pudo guardar su estado pendiente."); }
@@ -545,15 +611,20 @@ export function SocialStudio() {
   // Keep one API task active at a time; stop the queue on any generation failure.
   useEffect(() => {
     if (!generationQueue.length || busy || generation || generationLock.current) return;
+    // Wait while this piece is still being sent ahead.
+    if (aheadIds.current.has(generationQueue[0])) return;
     const timer = setTimeout(() => {
       const next = batch.find(piece => piece.id === generationQueue[0]);
+      const fresh = generationQueue.filter(id => !aheadTried.current.has(id) && batch.some(piece => piece.id === id && pieceWorkflow(piece).phase === "scene-needed"));
+      if (fresh.length >= 2 && fresh[0] === generationQueue[0] && (!followLook || campaignLookSource(visibleBatch, ""))) { void submitAhead(fresh); return; }
       setGenerationQueue(current => current.slice(1));
       if (next && pieceWorkflow(next).phase === "scene-needed") void generatePost(next, undefined, true);
+      else if (next?.generation?.status === "pending") void generatePost(next);
     }, 0);
     return () => clearTimeout(timer);
     // The queue advances only after the active task and its persisted batch update settle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [generationQueue, busy, generation, batch]);
+  }, [generationQueue, busy, generation, batch, aheadTick]);
 
   function queueBatch() {
     if (busy || generation || generationQueue.length) return;
@@ -576,55 +647,107 @@ export function SocialStudio() {
     try {
       if (file.size > 150_000_000) throw new Error("El proyecto supera 150 MB.");
       const value = projectSchema.parse(JSON.parse(await file.text()));
-      setProject({ ...value, id: crypto.randomUUID() }); setProduct(value.product); setImage(value.composition.productImage); setTab("creative"); setNotice("Proyecto importado como una nueva copia. Guardalo para conservarlo en este navegador.");
-    } catch { setError("El archivo no es un proyecto Social Studio válido."); }
+      setProject({ ...value, id: crypto.randomUUID() }); setProduct(value.product); setImage(value.composition.productImage); setTab("creative"); setNotice("Proyecto importado. Guardalo para conservarlo.");
+    } catch { setError("El archivo no es un proyecto de Lumina."); }
   }
 
+  const generating = !!generation || !!startingGeneration || generationQueue.length > 0;
+  const inBatch = (id?: string | null) => !!id && batch.some(piece => piece.id === id);
+  const editing = tab === "creative" && projectApproved;
+  // Una creación suelta no pertenece a la campaña abierta: no mostramos su nombre ni volvemos a ella.
+  const looseId = tab === "creative" ? project?.id ?? editingProjectId : null;
+  const loose = !!looseId && !inBatch(looseId);
+  const named = activeCampaign && !loose ? activeCampaign : null;
+  const leavePiece = () => { setError(""); setTab(loose ? "projects" : batch.length ? "export" : "campaigns"); };
+  const toGallery = tab === "creative" && !loose && batch.length > 1;
+  const canStepBack = !activeCampaign && !project && !editingProjectId && !busy && !generating && !presetUploading;
+  const resumable = generating ? { title: "Creando tus imágenes", detail: project?.product.title || activeCampaign?.name || "", action: "Ver", working: true }
+    : !activeCampaign && (project || editingProjectId || selectedProducts.length) ? { title: project ? project.concept.name || "Creación abierta" : campaignName || "Campaña sin terminar", detail: project ? project.product.title : `${selectedProducts.length || 1} ${selectedProducts.length > 1 ? "prendas elegidas" : "prenda elegida"}`, action: "Continuar", working: false } : null;
+  function goTo(section: "campaigns" | "brand") {
+    setError(""); setTab(section);
+    window.history.replaceState(window.history.state, "", section === "brand" ? "/?vista=marca" : "/");
+  }
+  function toggleProduct(value: Product) {
+    const chosen = selectedProducts.some(item => item.id === value.id);
+    if (!chosen && !value.images.nodes.length) { setNotice("Este producto no tiene fotos en la tienda."); return; }
+    if (!chosen && selectedProducts.length >= 20) { setNotice("Podés elegir hasta 20 prendas por campaña."); return; }
+    setSelectedProducts(items => chosen ? items.filter(item => item.id !== value.id) : [...items, value]);
+  }
+  function openCreation(value: Project) { setProject(value); setProduct(value.product); setImage(value.composition.productImage); setEditingProjectId(null); setTab("creative"); }
+
   return <div className="social-shell">
-    <nav className="studio-nav" aria-label="Secciones del estudio"><Link href="/image" className="brand-mark" aria-label="Lumina Studio"><span>L</span><i /></Link><div className="nav-stack">
-      <Link href="/image"><ImageIcon size={20} /><span>Imagen</span></Link><Link href="/edit"><PencilLine size={20} /><span>Editar</span></Link><Link href="/video"><Film size={20} /><span>Video</span></Link><Link href="/history"><FileClock size={20} /><span>Historial</span></Link><Link href="/social" className="active" aria-current="page"><Layers3 size={20} /><span>Social</span></Link>
-    </div><span className="nav-avatar">TU</span></nav>
-    <main className={`social-main studio-organized ${tab === "creative" && projectApproved ? "is-editing" : ""}`}>
-      <header className="social-header"><div><span className="eyebrow">DIRECCIÓN CREATIVA · {brand.name}</span><h1>Social Studio<span>.</span></h1></div><div className="studio-header-actions"><span className="social-readonly">Shopify · solo lectura</span><button type="button" className="studio-brand-button" aria-label="Configurar marca" aria-pressed={tab === "brand"} onClick={() => setTab("brand")}><Palette size={17} /><span>Marca</span></button>{tab !== "campaigns" && <button type="button" className="studio-new-campaign" disabled={busy || !!generation || generationQueue.length > 0 || !sessionReady} onClick={() => void startNewCampaign()}><PlusCircle size={17} />Nueva campaña</button>}</div></header>
-      <nav className="social-tabs" aria-label="Navegación de Social Studio">{([{ id: "campaigns", icon: FolderOpen, name: "Mis campañas", show: true }, { id: "creative", icon: Clapperboard, name: activeCampaign ? "Sesión en curso" : "Preparar campaña", show: !!product || !!batch.length || tab === "products" }, { id: "export", icon: LayoutGrid, name: "Galería", show: !!batch.length }, { id: "projects", icon: Images, name: "Mis creaciones", show: true }] as const).filter(item => item.show).map(item => { const selected = tab === item.id || item.id === "creative" && tab === "products"; return <button key={item.id} type="button" aria-current={selected ? "page" : undefined} className={selected ? "active" : ""} onClick={() => { if (item.id === "creative") continueCurrentWork(); else setTab(item.id); setError(""); }}><item.icon size={16} strokeWidth={1.7} aria-hidden="true" /><span>{item.name}</span>{item.id === "export" && <span className="studio-nav-count">{batch.length}</span>}</button>; })}</nav>
-      {error && <div className="social-message error" role="alert">{error}<button aria-label="Cerrar error" onClick={() => setError("")}>×</button></div>}
-      {notice && <div className="social-message" role="status">{notice}<button aria-label="Cerrar aviso" onClick={() => setNotice("")}>×</button></div>}
-
-      {tab === "campaigns" && <CampaignLibrary campaigns={campaigns} ready={sessionReady} busy={busy || !!generation || generationQueue.length > 0} activeId={activeCampaign?.id} onOpen={value => void openCampaign(value)} onCreate={() => void startNewCampaign()} onDelete={value => void deleteCampaign(value)} />}
-      {activeCampaign && ["creative", "export"].includes(tab) && !(tab === "creative" && projectApproved) && <CampaignIdentityBar name={activeCampaign.name} state={campaignSaveState} disabled={busy || !sessionReady} onRename={name => { setCampaignSaveState("saving"); setActiveCampaign(current => current ? { ...current, name } : null); }} onSave={() => void saveCampaign()} />}
-
-      {["products", "creative", "export"].includes(tab) && !(tab === "creative" && projectApproved) && <FlowProgress current={tab === "products" ? "garments" : tab === "export" ? campaignGuide.step : project ? pieceWorkflow(project).step : preparationStep === "person" ? "person" : "direction"} withFitting={tab === "export" ? visibleBatch.some(piece => !!piece.generationSettings.modelPresetId) : !!(project?.generationSettings.modelPresetId || generationSettings.modelPresetId)} />}
-      {tab === "export" && !batch.length && <div className="social-empty"><Layers3 /><h2>Tu campaña aparecerá acá.</h2><p>Prepará una sesión para generar, diseñar y descargar tus piezas.</p><button onClick={() => setTab("products")}>Crear campaña</button></div>}
-      {tab === "products" && <>
-        <section className="session-start catalog-step-heading"><div><span className="eyebrow">PRENDAS DE SHOPIFY</span><h2>Elegí las prendas de tu campaña.</h2><p>Seleccioná hasta 20 productos. Después elegimos quién los viste.</p></div><button type="button" disabled={busy || !!generation} onClick={() => setCampaignOptionsOpen(true)}><Settings2 size={17} />Nombre y formato</button></section><div className="session-setup-layout"><section className="flow-panel catalog-panel"><div className="flow-panel-heading"><div><h3>Las prendas protagonistas</h3><p>Seleccioná hasta 20 productos para tu campaña.</p></div></div>
-        <div className="social-toolbar"><form onSubmit={(event) => { event.preventDefault(); setCursor(null); setCatalog((c) => ({ ...c, products: [] })); setAppliedSearch(search); }}><Search size={17} /><input aria-label="Buscar productos" placeholder="Buscar en el catálogo…" value={search} onChange={(event) => setSearch(event.target.value)} maxLength={150} /><button type="submit">Buscar</button></form><select aria-label="Filtrar colección" value={collection} onChange={(event) => { setCollection(event.target.value); setCursor(null); setCatalog((c) => ({ ...c, products: [] })); }}><option value="">Todas las colecciones</option>{collections.map((value) => <option key={value.id} value={value.id}>{value.title}</option>)}</select><button disabled={loading} onClick={() => { setCursor(null); setRefresh((r) => r + 1); }}><RefreshCw size={16} /> Actualizar</button></div>
-        <>
-          <div className="social-section-heading"><span>{catalog.products.length} productos cargados</span><span>Imágenes originales de Shopify</span></div>
-          {loading && !catalog.products.length ? <div className="social-catalog-skeleton" role="status" aria-label="Cargando productos"><span className="sr-only">Leyendo el catálogo de Shopify…</span><div className="social-product-grid" aria-hidden="true">{Array.from({ length: 8 }, (_, index) => <div className="social-skeleton-card" key={index}><i /><span /><b /></div>)}</div></div> : <div className="social-product-grid">{catalog.products.map((value) => <button className="social-product-card" key={value.id} disabled={!!generation} aria-pressed={selectedProducts.some(p => p.id === value.id)} onClick={() => { if (!value.images.nodes.length) { setError("Este producto no tiene fotografías."); return; } if (selectedProducts.length >= 20 && !selectedProducts.some(piece => piece.id === value.id)) { setNotice("Podés elegir hasta 20 prendas por campaña. Quitá una de la selección para sumar otra."); return; } setSelectedProducts(items => items.some(p => p.id === value.id) ? items.filter(p => p.id !== value.id) : items.length < 20 ? [...items, value] : items); }}><div>{selectedProducts.some(piece => piece.id === value.id) && <span className="garment-selected-badge"><Check size={14} />Elegida</span>}{value.images.nodes[0] ? <img loading="lazy" src={mediaUrl(value.images.nodes[0].url)} alt={value.title} /> : <ImageIcon size={32} />}</div><span>{value.productType || brand.name}</span><h3>{value.title}</h3><p>{value.variants.nodes[0]?.price} {catalog.currency}</p></button>)}</div>}
-          {!loading && !catalog.products.length && <div className="social-empty"><Layers3 /><h2>{error ? "El catálogo todavía no está disponible" : "No encontramos productos"}</h2><p>{collection && appliedSearch ? "La búsqueda filtra cada página de la colección. Cargá la siguiente para seguir buscando." : "Probá otra búsqueda o actualizá el catálogo."}</p></div>}
-          {catalog.pageInfo.hasNextPage && <button className="social-loadmore" disabled={loading} onClick={() => setCursor(catalog.pageInfo.endCursor)}>{loading ? "Cargando…" : "Cargar más productos"}</button>}
-        </>
-        </section><aside className="setup-aside"><section className="flow-panel selection-summary-panel"><span className="eyebrow">TU SELECCIÓN</span><h3>{selectedProducts.length} {selectedProducts.length === 1 ? "prenda" : "prendas"}</h3><p>{formats[format].label} · {brand.name}</p>{selectedProducts.length ? <div className="chosen-garments-list">{selectedProducts.slice(0, 5).map(item => <div key={item.id}><img src={mediaUrl(item.images.nodes[0]?.url || "")} alt={item.title} /><strong>{item.title}</strong><button type="button" aria-label={"Quitar " + item.title} disabled={!!generation} onClick={() => setSelectedProducts(items => items.filter(value => value.id !== item.id))}>×</button></div>)}</div> : <p className="selection-empty-note">Elegí las prendas desde el catálogo para continuar.</p>}{selectedProducts.length > 5 && <p>Y {selectedProducts.length - 5} prendas más.</p>}<button type="button" className="social-primary" disabled={!selectedProducts.length || busy || !!generation || !sessionReady} onClick={() => { chooseProduct(selectedProducts[0]); setTab("creative"); }}>Continuar: elegir persona</button><p className="flow-hint">La persona se elige en el próximo paso.</p></section></aside></div>
+    <AppNav current={tab === "brand" ? "brand" : "campaigns"} onSection={goTo} />
+    {(error || notice) && <div className="toasts">
+      {error && <div className="toast is-error" role="alert"><CircleAlert size={17} /><span>{error}</span><button type="button" className="icon-btn" aria-label="Cerrar error" onClick={() => setError("")}><X size={16} /></button></div>}
+      {notice && <div className="toast" role="status"><span>{notice}</span><button type="button" className="icon-btn" aria-label="Cerrar aviso" onClick={() => setNotice("")}><X size={16} /></button></div>}
+    </div>}
+    <main className={`page ${["products", "creative", "export"].includes(tab) ? "is-flow" : ""}`}>
+      {(tab === "campaigns" || tab === "projects") && <>
+        <header className="page-head"><div><span className="eyebrow">{brand.name}{sessionReady && ` · ${tab === "campaigns" ? `${campaigns.length} ${campaigns.length === 1 ? "campaña" : "campañas"}` : `${projects.length} ${projects.length === 1 ? "creación" : "creaciones"}`}`}</span><h1>{tab === "campaigns" ? "Tus campañas" : "Tus creaciones"}</h1></div>
+          {tab === "campaigns" ? campaigns.length > 0 && <button type="button" className="social-primary" disabled={busy || generating || !sessionReady} onClick={() => void startNewCampaign()}><Plus size={16} />Nueva campaña</button>
+            : <label className="btn file-btn"><Upload size={16} />Importar proyecto<input type="file" accept="application/json,.json" onChange={event => { const file = event.target.files?.[0]; if (file) void importProject(file); event.target.value = ""; }} /></label>}
+        </header>
+        <div className="text-tabs home-tabs" role="group" aria-label="Qué ver">{([["campaigns", "Campañas"], ["projects", "Creaciones"]] as const).map(([id, label]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}</div>
       </>}
 
-      {tab === "creative" && <>
-        {!product ? <div className="social-empty"><Sparkles /><h2>Empezá eligiendo las prendas.</h2><p>Después elegimos la persona y la dirección de arte, y creamos la primera imagen.</p><button className="social-primary" onClick={() => setTab("products")}>Explorar productos</button></div> : <>
-          {!project && preparationStep === "person" && <PersonSetup products={selectedProducts.length ? selectedProducts : [product]} format={format} settings={generationSettings} disabled={busy || !!generation || !sessionReady} uploading={presetUploading} onChange={setGenerationSettings} onUploading={setPresetUploading} onError={setError} onBack={() => setTab("products")} onContinue={() => setPreparationStep("direction")} />}
-          {!project && preparationStep === "direction" && <ArtDirectionSetup products={selectedProducts} photos={garmentPhotos} onProduct={chooseArtProduct} brand={brand} product={product} productCount={editingProjectId && !batch.some(piece => piece.id === editingProjectId) ? 1 : selectedProducts.length || 1} image={image} format={format} instructions={instructions} directionName={directionName} directions={directions} settings={generationSettings} disabled={busy || !!generation || presetUploading || !sessionReady} editing={!!editingProjectId} onCreateDirection={createDirection} onDirection={applyDirection} onChange={setGenerationSettings} onError={setError} onImage={chooseArtPhoto} onBack={() => { if (editingProjectId && directionSource.current) { setProject(directionSource.current); setGenerationSettings(directionSource.current.generationSettings); setInstructions(directionSource.current.creativeBrief); setDirectionName(directionSource.current.concept.name); setEditingProjectId(null); directionSource.current = null; } else setPreparationStep("person"); }} onPrepare={() => void openEditor()} />}
-          {project && !projectApproved && <ReviewWorkspace key={project.id} project={project} disabled={busy || !!generation || presetUploading} generating={imageGenerating} preparing={preparingReferencesId === project.id} refinement={refinement} action={reviewAction!} onRefinement={setRefinement} onGenerate={instruction => void generatePost(project, undefined, false, instruction)} onRegenerateScene={() => { setRefinement(""); void generatePost(project, undefined, true); }} onApprove={() => { updateComposition({ aiReviewed: true }); }} onBack={() => setTab("export")} onDirection={() => { directionSource.current = project; setEditingProjectId(project.id); setGenerationSettings(project.generationSettings); setInstructions(project.creativeBrief); setDirectionName(project.concept.name); setBrand(project.brand); setFormat(project.composition.format); setRefinement(""); setPreparationStep("direction"); setProject(null); }} onProject={next => { setProject(next); setGenerationSettings(next.generationSettings); }} onSettingsChange={next => { setGenerationSettings(next); setProject(current => current ? updateProjectCasting(current, next) : current); }} onUploading={setPresetUploading} onConsult={() => setGeneration({ id: project.generation!.taskId, projectId: project.id, model: project.generation!.model, stage: project.generation!.stage, localEdit: project.generation!.localEdit, sceneComposite: project.generation!.sceneComposite })} onError={setError} />}
-          {project && projectApproved && <PostEditor onApplyDesign={activeCampaign && batch.length > 1 && batch.some(piece => piece.id === project.id) ? () => setDesignSource(project) : undefined} onUndoAppliedDesign={lastDesignApplication && lastDesignApplication.campaignId === activeCampaign?.id ? () => void undoCampaignDesign() : undefined} onContinue={() => setTab("export")} continueLabel="Volver a campaña" brandControl={brandSelector(true)} key={project.id} project={project} busy={busy} generating={Boolean(generation)} refinement={refinement} savedAt={projects.find((value) => value.id === project.id)?.updatedAt} onRefinement={setRefinement} onComposition={updateComposition} onProject={(patch) => setProject((current) => current ? { ...current, ...patch, updatedAt: new Date().toISOString() } : null)} onGenerate={() => { updateComposition({ aiReviewed: false }); void generatePost(); }} onBack={() => setTab("export")} onSave={() => saveProject()} onExport={exportImage} onProjectDownload={projectJson} onBackgroundUpload={async (file) => { try { updateComposition({ backgroundImage: await readAsset(file, 3_000_000) }); } catch (failure) { setError((failure as Error).message); } }} onNotice={setNotice} onError={setError} />}
-        </>}
+      {tab === "campaigns" && <CampaignLibrary campaigns={campaigns} ready={sessionReady} busy={busy || generating} activeId={activeCampaign?.id} pending={resumable} onResume={continueCurrentWork} onOpen={value => void openCampaign(value)} onCreate={() => void startNewCampaign()} onDelete={value => void deleteCampaign(value)} />}
+
+      {tab === "projects" && (!storageReady ? <div className="empty" role="status"><p>Abriendo tus creaciones…</p></div> : projects.length ? <div className="piece-grid">{projects.map(value => { const preview = <Preview composition={value.composition} brand={value.brand} showTools={false} />; return <article key={value.id}>
+        <div className="piece-image">{value.composition.generatedImage ? <ImageZoom src={value.composition.generatedImage} alt={value.product.title}>{preview}</ImageZoom> : preview}</div>
+        <h3>{value.concept.name || value.product.title}</h3><small>{value.product.title} · {new Date(value.updatedAt).toLocaleDateString("es-AR", { day: "numeric", month: "short" })}</small>
+        <div className="piece-actions"><button type="button" disabled={!!generation} onClick={() => openCreation(value)}>Abrir</button><button type="button" className="icon-btn" aria-label={`Duplicar ${value.concept.name}`} title="Duplicar" disabled={!!generation} onClick={() => { openCreation({ ...value, id: crypto.randomUUID(), createdAt: new Date().toISOString() }); setNotice("Abriste una copia. Guardala para conservarla."); }}><Copy size={15} /></button><button type="button" className="icon-btn" aria-label={`Eliminar ${value.concept.name}`} title="Eliminar" disabled={busy || !!generation} onClick={() => void deleteProject(value)}><Trash2 size={15} /></button></div>
+      </article>; })}</div> : <div className="empty"><h2>Todavía no hay creaciones</h2><p>Las piezas que guardes desde el editor quedan acá.</p></div>)}
+
+      {["products", "creative", "export"].includes(tab) && !editing && <>
+        <CampaignIdentityBar name={loose ? project?.concept.name || product?.title || "Creación" : named?.name || campaignName || "Nueva campaña"} state={named ? campaignSaveState : undefined} disabled={busy || !sessionReady} backLabel={toGallery ? "Todas las imágenes" : loose ? "Creaciones" : "Campañas"} onBack={toGallery || loose ? leavePiece : () => goTo("campaigns")}
+          onConfigure={!named && !loose ? () => setCampaignOptionsOpen(true) : undefined} onRename={named ? name => { setCampaignSaveState("saving"); setActiveCampaign(current => current ? { ...current, name } : null); } : undefined} onSave={() => void saveCampaign()} />
+        <FlowProgress current={tab === "products" ? "garments" : tab === "export" ? campaignGuide.step : project ? pieceWorkflow(project).step : preparationStep} onStep={canStepBack ? step => { if (step === "garments") setTab("products"); else setPreparationStep("person"); } : undefined} />
       </>}
 
-      {tab === "export" && visibleBatch.length > 0 && <CampaignBoard pieces={visibleBatch} activeId={project?.id} busy={busy} generating={!!generation || !!startingGeneration} queued={generationQueue.length} sessionReady={sessionReady} directionName={directionName} onDirectionName={setDirectionName} onOpen={openCampaignPiece} onGenerate={queueBatch} onStop={() => setGenerationQueue([])} onDownload={zip => void downloadBatch(zip)} onDownloadPiece={piece => void downloadPiece(piece)} onSaveDirection={name => void saveDirection(name)} onCreate={() => void startNewCampaign()} />}
+      {tab === "products" && <section className="garment-step">
+        <div className="step-head"><h2>¿Qué prendas van en la campaña?</h2>
+          <div className="catalog-tools"><form role="search" className="field-search" onSubmit={event => { event.preventDefault(); if (search === appliedSearch) return; setCursor(null); setCatalog(current => ({ ...current, products: [] })); setAppliedSearch(search); }}><Search size={16} /><input type="search" enterKeyHint="search" aria-label="Buscar productos" placeholder="Buscar" value={search} onChange={event => setSearch(event.target.value)} maxLength={150} /></form>
+            {collections.length > 0 && <select className="field-select" aria-label="Filtrar por colección" value={collection} onChange={event => { setCollection(event.target.value); setCursor(null); setCatalog(current => ({ ...current, products: [] })); }}><option value="">Todas las colecciones</option>{collections.map(value => <option key={value.id} value={value.id}>{value.title}</option>)}</select>}
+            <button type="button" className="icon-btn" aria-label="Actualizar catálogo" title="Actualizar catálogo" disabled={loading} onClick={() => { setCursor(null); setRefresh(value => value + 1); }}><RefreshCw size={16} className={loading ? "spin" : ""} /></button></div>
+        </div>
+        {catalogError && <div className="alert-line" role="alert"><CircleAlert size={16} /><span>{storeError(catalogError)}</span></div>}
+        {loading && !catalog.products.length ? <div className="product-grid" role="status" aria-label="Cargando productos">{Array.from({ length: 8 }, (_, index) => <div className="product-skeleton" key={index} aria-hidden="true"><i /><span /></div>)}</div>
+          : <div className="product-grid">{catalog.products.map(value => { const chosen = selectedProducts.some(item => item.id === value.id); return <button type="button" className="product-card" key={value.id} disabled={!!generation} aria-pressed={chosen} onClick={() => toggleProduct(value)}><span className="product-photo">{value.images.nodes[0] ? <img loading="lazy" src={mediaUrl(value.images.nodes[0].url)} alt="" /> : <small>Sin foto</small>}<i aria-hidden="true">{chosen && <Check size={14} />}</i></span><strong>{value.title}</strong><small>{productPrice(value, catalog.currency)}</small></button>; })}</div>}
+        {!loading && !catalog.products.length && !catalogError && <div className="empty"><h2>No encontramos productos</h2><p>{catalog.pageInfo.hasNextPage ? "Cargá más productos para seguir buscando." : "Probá con otra búsqueda."}</p></div>}
+        {catalog.pageInfo.hasNextPage && <button type="button" className="btn load-more" disabled={loading} onClick={() => setCursor(catalog.pageInfo.endCursor)}>{loading ? "Cargando…" : "Cargar más"}</button>}
+        <StepBar summary={<>{selectedProducts.length > 0 && <div className="picked">{selectedProducts.map(item => <button type="button" key={item.id} title={`Quitar ${item.title}`} aria-label={`Quitar ${item.title}`} disabled={!!generation} onClick={() => toggleProduct(item)}><img src={mediaUrl(item.images.nodes[0]?.url || "")} alt="" /><X size={14} aria-hidden="true" /></button>)}</div>}<div><strong role="status">{selectedProducts.length ? `${selectedProducts.length} ${selectedProducts.length === 1 ? "prenda" : "prendas"}` : "Elegí al menos una prenda"}</strong><span>Formato {formats[format].label.split(" · ")[0].toLowerCase()} · <button type="button" className="text-link" onClick={() => setCampaignOptionsOpen(true)}>Cambiar</button></span></div></>}>
+          <button type="button" className="social-primary" disabled={!selectedProducts.length || busy || generating || !sessionReady} onClick={() => { chooseProduct(selectedProducts[0]); setTab("creative"); }}>Continuar</button>
+        </StepBar>
+      </section>}
 
-      {tab === "export" && lastDesignApplication && lastDesignApplication.campaignId === activeCampaign?.id && <div className="campaign-design-undo"><span>El diseño se aplicó a {lastDesignApplication.undo.length} piezas.</span><button type="button" disabled={busy || !!generation || generationQueue.length > 0} onClick={() => void undoCampaignDesign()}>Deshacer aplicación de diseño</button></div>}
+      {tab === "creative" && product && <>
+        {!project && preparationStep === "person" && <PersonSetup assignments={personByProduct} onAssignments={setPersonByProduct} products={selectedProducts.length ? selectedProducts : [product]} format={format} settings={generationSettings} disabled={busy || !!generation || !sessionReady} uploading={presetUploading} onChange={setGenerationSettings} onUploading={setPresetUploading} onError={setError} onBack={() => setTab("products")} onContinue={() => setPreparationStep("direction")} />}
+        {!project && preparationStep === "direction" && <ArtDirectionSetup products={selectedProducts} photos={garmentPhotos} onProduct={chooseArtProduct} brand={brand} product={product} productCount={editingProjectId && !inBatch(editingProjectId) ? 1 : selectedProducts.length || 1} image={image} format={format} instructions={instructions} directionName={directionName} directions={directions} settings={generationSettings} disabled={busy || !!generation || presetUploading || !sessionReady} editing={!!editingProjectId} previews={directionPreviews} onCreateDirection={createDirection} onDirection={applyDirection} onChange={setGenerationSettings} onError={setError} onImage={chooseArtPhoto} onBack={() => { if (editingProjectId && directionSource.current) { setProject(directionSource.current); setGenerationSettings(directionSource.current.generationSettings); setInstructions(directionSource.current.creativeBrief); setDirectionName(directionSource.current.concept.name); setEditingProjectId(null); directionSource.current = null; } else setPreparationStep("person"); }} onPrepare={() => void openEditor()} />}
+        {project && !projectApproved && <ReviewWorkspace key={project.id} project={project} disabled={busy || !!generation || presetUploading} generating={imageGenerating} preparing={preparingReferencesId === project.id} refinement={refinement} action={reviewAction!} onRefinement={setRefinement} onGenerate={instruction => void generatePost(project, undefined, false, instruction)} onRegenerateScene={() => { setRefinement(""); void generatePost(project, undefined, true); }} onApprove={() => { updateComposition({ aiReviewed: true }); }} onDirection={() => { directionSource.current = project; setEditingProjectId(project.id); setGenerationSettings(project.generationSettings); setInstructions(project.creativeBrief); setDirectionName(project.concept.name); setBrand(project.brand); setFormat(project.composition.format); setRefinement(""); setPreparationStep("direction"); setProject(null); }} onProject={next => { setProject(next); setGenerationSettings(next.generationSettings); }} onSettingsChange={next => { setGenerationSettings(next); setProject(current => current ? updateProjectCasting(current, next) : current); }} onUploading={setPresetUploading} onConsult={() => setGeneration({ id: project.generation!.taskId, projectId: project.id, model: project.generation!.model, stage: project.generation!.stage, localEdit: project.generation!.localEdit, sceneComposite: project.generation!.sceneComposite })} onError={setError} />}
+        {project && projectApproved && <PostEditor onApplyDesign={activeCampaign && batch.length > 1 && inBatch(project.id) ? () => setDesignSource(project) : undefined} onUndoAppliedDesign={lastDesignApplication && lastDesignApplication.campaignId === activeCampaign?.id ? () => void undoCampaignDesign() : undefined} backLabel={loose ? "Creaciones" : "Campaña"} autosave={named ? campaignSaveState : undefined} brandControl={brandSelector(true)} key={project.id} project={project} busy={busy} generating={Boolean(generation)} refinement={refinement} savedAt={projects.find((value) => value.id === project.id)?.updatedAt} onRefinement={setRefinement} onComposition={updateComposition} onProject={(patch) => setProject((current) => current ? { ...current, ...patch, updatedAt: new Date().toISOString() } : null)} onGenerate={() => { updateComposition({ aiReviewed: false }); void generatePost(); }} onBack={leavePiece} onSave={() => saveProject()} onExport={exportImage} onProjectDownload={projectJson} onBackgroundUpload={async (file) => { try { updateComposition({ backgroundImage: await readAsset(file, 3_000_000) }); } catch (failure) { setError((failure as Error).message); } }} onNotice={setNotice} onError={setError} />}
+      </>}
 
-      {tab === "brand" && <section className="social-brand">{brandSelector()}<div className="social-inline-actions"><button disabled={!storageReady || busy} onClick={() => void saveBrand({ ...brand, id: crypto.randomUUID(), name: `${brand.name.slice(0, 85)} (copia)` })}>Crear otra marca</button><button disabled={!storageReady || busy || !!generation || brands.length < 2} title={brands.length < 2 ? "Creá otro kit antes de eliminar el último" : undefined} onClick={() => void deleteBrand()}>Eliminar marca</button><span className="social-muted">Se crea una copia editable. Guardá los cambios para conservarla.</span></div><div className="social-section-heading"><div><span className="eyebrow">IDENTIDAD DE MARCA</span><h2>{brand.name} / Marca</h2></div><span>Configuración exclusiva de Social Studio</span></div><div className="social-config"><label>Nombre<input value={brand.name} maxLength={100} onChange={(e) => setBrand({ ...brand, name: e.target.value })} /></label><label>Tipografía<select value={brand.typography} onChange={(e) => setBrand({ ...brand, typography: e.target.value as Brand["typography"] })}><option>Arial</option><option>Georgia</option><option>Times New Roman</option></select></label><label className="social-wide">Descripción<textarea value={brand.description} onChange={(e) => setBrand({ ...brand, description: e.target.value })} /></label><label className="social-wide">Tono de voz<textarea value={brand.tone} onChange={(e) => setBrand({ ...brand, tone: e.target.value })} /></label><label className="social-wide">Estilos y expresiones prohibidas<textarea value={brand.prohibited} onChange={(e) => setBrand({ ...brand, prohibited: e.target.value })} /></label></div><h3>Paleta</h3><div className="social-palette">{brand.colors.map((color, index) => <label key={index}><input type="color" value={color} onChange={(e) => setBrand({ ...brand, colors: brand.colors.map((c, i) => i === index ? e.target.value : c) })} />{color}</label>)}</div><h3>Logo original</h3>{brand.logo && <><img className="social-logo-preview" src={brand.logo} alt="Logo original" /><button onClick={() => setBrand({ ...brand, logo: null })}>Quitar logo</button></>}<label className="social-file">Cargar logo · PNG, JPG o WebP, hasta 1 MB<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async (e) => { const file = e.target.files?.[0]; if (file) try { setBrand({ ...brand, logo: await readAsset(file) }); } catch (err) { setError((err as Error).message); } }} /></label><p className="social-muted">Logo, tipografía, colores y tono de voz son la identidad fija. El brief y las referencias de cada campaña se guardan en su sesión.</p><button className="social-primary" disabled={busy || !storageReady} onClick={() => void saveBrand()}>Guardar marca</button></section>}
+      {tab === "export" && visibleBatch.length > 0 && <CampaignBoard lookName={visibleBatch.length > 1 ? campaignLookSource(visibleBatch, "")?.product.title : undefined} followLook={followLook} onFollowLook={setFollowLook} pieces={visibleBatch} activeId={project?.id} busy={busy} generating={!!generation || !!startingGeneration} queued={generationQueue.length} sessionReady={sessionReady} directionName={directionName} onDirectionName={setDirectionName} onOpen={openCampaignPiece} onGenerate={queueBatch} onStop={() => setGenerationQueue([])} onDownload={zip => void downloadBatch(zip)} onDownloadPiece={piece => void downloadPiece(piece)} onSaveDirection={name => void saveDirection(name)} />}
+      {tab === "export" && lastDesignApplication && lastDesignApplication.campaignId === activeCampaign?.id && <p className="design-undo">Copiaste el diseño a {lastDesignApplication.undo.length} {lastDesignApplication.undo.length === 1 ? "imagen" : "imágenes"}. <button type="button" className="text-link" disabled={busy || generating} onClick={() => void undoCampaignDesign()}>Deshacer</button></p>}
 
-      {tab === "projects" && <><div className="social-section-heading"><div><h2>Mis creaciones</h2><p className="social-muted">{storageReady ? "Creaciones guardadas en este navegador" : "Abriendo el almacenamiento de proyectos…"}</p></div><label className="social-file">Importar proyecto JSON<input type="file" accept="application/json,.json" onChange={(e) => { const file = e.target.files?.[0]; if (file) void importProject(file); }} /></label></div>{!storageReady ? <div className="social-empty" role="status">Esperando el almacenamiento local. Si aparece un error, conservá tus copias JSON.</div> : projects.length ? <div className="social-concepts social-library">{projects.map((value) => <article key={value.id}>{value.composition.generatedImage ? <ImageZoom src={value.composition.generatedImage} alt={value.product.title}><Preview composition={value.composition} brand={value.brand} /></ImageZoom> : <Preview composition={value.composition} brand={value.brand} />}<div><span className="eyebrow">{value.brand.name} · {value.composition.generatedImage ? "IMAGEN GENERADA" : "BOCETO EDITABLE"}</span><h2>{value.concept.name}</h2><p>{value.product.title}</p><small>{new Date(value.updatedAt).toLocaleDateString("es-AR")}</small><div className="social-inline-actions"><button disabled={!!generation} onClick={() => { setProject(value); setProduct(value.product); setImage(value.composition.productImage); setTab("creative"); }}>Abrir</button><button disabled={!!generation} onClick={() => { const copy = { ...value, id: crypto.randomUUID(), createdAt: new Date().toISOString() }; setProduct(value.product); setImage(value.composition.productImage); setProject(copy); setTab("creative"); setNotice("Nueva copia editable. Guardala para conservarla."); }}>Duplicar</button><button disabled={busy || !!generation || !storageReady} onClick={() => void deleteProject(value)}>Eliminar</button></div></div></article>)}</div> : <div className="social-empty"><Layers3 /><h2>Todavía no hay creaciones</h2><p>Guardá una composición para volver a editarla.</p><button className="social-primary" onClick={() => setTab("products")}>Elegir producto</button></div>}</>}
+      {tab === "brand" && <section className="brand-page">
+        <header className="page-head"><div><span className="eyebrow">Marca</span><h1>{brand.name || "Sin nombre"}</h1></div>
+          <div className="step-head-actions"><button type="button" className="btn" disabled={!storageReady || busy} onClick={() => void saveBrand({ ...brand, id: crypto.randomUUID(), name: `${brand.name.slice(0, 85)} (copia)` })}><Copy size={15} />Duplicar</button><button type="button" className="social-primary" disabled={busy || !storageReady} onClick={() => void saveBrand()}>Guardar</button></div></header>
+        <div className="form-grid">
+          {brands.length > 1 && <div className="wide">{brandSelector()}</div>}
+          <label>Nombre<input value={brand.name} maxLength={100} onChange={event => setBrand({ ...brand, name: event.target.value })} /></label>
+          <label>Tipografía de los textos<select value={brand.typography} onChange={event => setBrand({ ...brand, typography: event.target.value as Brand["typography"] })}><option>Arial</option><option>Georgia</option><option>Times New Roman</option></select></label>
+          <fieldset><legend>Colores</legend><div className="palette">{brand.colors.map((color, index) => <label key={index}><input type="color" aria-label={`Color ${index + 1}`} value={color} onChange={event => setBrand({ ...brand, colors: brand.colors.map((value, i) => i === index ? event.target.value : value) })} />{color}</label>)}</div></fieldset>
+          <fieldset><legend>Logo</legend><div className="logo-field">{brand.logo && <img src={brand.logo} alt="Logo de la marca" />}<label className="btn file-btn"><Upload size={15} />{brand.logo ? "Cambiar" : "Subir logo"}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) try { const logo = await readAsset(file); setBrand(current => ({ ...current, logo })); } catch (failure) { setError((failure as Error).message); } }} /></label>{brand.logo ? <button type="button" className="text-link" onClick={() => setBrand({ ...brand, logo: null })}>Quitar</button> : <small>PNG, JPG o WebP, hasta 1 MB</small>}</div></fieldset>
+          <label className="wide">Descripción<textarea rows={3} value={brand.description} onChange={event => setBrand({ ...brand, description: event.target.value })} /></label>
+          <label className="wide">Tono de voz<textarea rows={3} value={brand.tone} onChange={event => setBrand({ ...brand, tone: event.target.value })} /></label>
+          <label className="wide">Qué evitar<textarea rows={3} value={brand.prohibited} onChange={event => setBrand({ ...brand, prohibited: event.target.value })} /></label>
+        </div>
+        {brands.length > 1 && <button type="button" className="text-link danger" disabled={!storageReady || busy || !!generation} onClick={() => void deleteBrand()}><Trash2 size={14} />Eliminar esta marca</button>}
+      </section>}
+
       <CampaignOptionsDialog open={campaignOptionsOpen} onOpenChange={setCampaignOptionsOpen} name={campaignName} onName={setCampaignName} format={format} onFormat={setFormat} brandControl={brandSelector()} disabled={busy || !!generation} />
-      {designSource && <ApplyDesignDialog source={designSource} targets={batch.filter(piece => piece.id !== designSource.id)} busy={busy || !!generation || generationQueue.length > 0} onClose={() => setDesignSource(null)} onApply={applyCampaignDesign} />}
+      {designSource && <ApplyDesignDialog source={designSource} targets={batch.filter(piece => piece.id !== designSource.id)} busy={busy || generating} onClose={() => setDesignSource(null)} onApply={applyCampaignDesign} />}
     </main>
   </div>;
 }

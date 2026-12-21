@@ -20,7 +20,7 @@ export function StudioDialog({ open, onOpenChange, title, description, children,
     {open && <DialogContent className={`studio-dialog ${wide ? "studio-dialog-wide" : ""}`} showCloseButton={false}>
       <header className="studio-dialog-header">
         <div><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></div>
-        <button type="button" className="studio-dialog-close" aria-label={`Cerrar ${title.toLowerCase()}`} onClick={() => onOpenChange(false)}><X size={20} /></button>
+        <button type="button" className="icon-btn" aria-label={`Cerrar ${title.toLowerCase()}`} onClick={() => onOpenChange(false)}><X size={20} /></button>
       </header>
       <div className="studio-dialog-body">{children}</div>
       {footer && <footer className="studio-dialog-footer">{footer}</footer>}

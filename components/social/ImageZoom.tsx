@@ -14,7 +14,7 @@ export function ImageZoom({ src, alt, children, variant = "image" }: Props) {
     <DialogTrigger asChild><button type="button" data-viewport-ui className={variant === "image" ? "image-zoom-trigger" : "image-zoom-action"} aria-label={`Ampliar imagen: ${alt}`} title="Ampliar imagen" onClick={event => event.stopPropagation()}>
       {variant === "action" && <Maximize2 size={16} aria-hidden="true" />}
       {children || <img src={src} alt={alt} loading="lazy" />}
-      {variant === "image" && <span className="image-zoom-hint" aria-hidden="true"><Maximize2 size={14} />Ampliar</span>}
+      {variant === "image" && <span className="image-zoom-hint" aria-hidden="true"><Maximize2 size={14} /></span>}
     </button></DialogTrigger>
     {open && <ImageViewer key={src} src={src} alt={alt} onClose={() => setOpen(false)} />}
   </Dialog>;
@@ -58,7 +58,7 @@ function ImageViewer({ src, alt, onClose }: Pick<Props, "src" | "alt"> & { onClo
     }
   }}>
     <header className="image-viewer-header">
-      <div><DialogTitle>{alt}</DialogTitle><DialogDescription>Foto original · ampliá para revisar los detalles.</DialogDescription></div>
+      <div><DialogTitle>{alt}</DialogTitle><DialogDescription className="sr-only">Ampliá para revisar los detalles.</DialogDescription></div>
       <div className="image-viewer-tools" role="group" aria-label="Zoom de imagen">
         <button type="button" aria-label="Reducir zoom" title="Reducir · −" disabled={!ready || scale <= Math.min(.1, fit)} onClick={() => changeZoom(.8)}><Minus size={18} /></button>
         <output aria-live="polite" aria-label="Nivel de zoom">{ready ? `${Math.round(scale * 100)}%` : "—"}</output>
@@ -80,6 +80,6 @@ function ImageViewer({ src, alt, onClose }: Pick<Props, "src" | "alt"> & { onClo
         <img src={src} alt={alt} draggable={false} onLoad={event => setNatural({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} onError={() => setFailed(true)} style={natural ? { width: natural.width * scale, height: natural.height * scale } : { maxWidth: "100%", maxHeight: "100%", opacity: 0 }} />
       </div>}
     </div>
-    <footer className="image-viewer-footer"><span>{natural ? `${natural.width} × ${natural.height} px` : "Imagen original"}</span><span>+ / − para zoom · 0 para ajustar · Escape para cerrar</span></footer>
+    <footer className="image-viewer-footer"><span>{natural ? `${natural.width} × ${natural.height} px` : "Imagen original"}</span><span>Doble clic para acercar · Esc para cerrar</span></footer>
   </DialogContent>;
 }

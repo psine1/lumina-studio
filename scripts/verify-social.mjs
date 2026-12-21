@@ -368,6 +368,37 @@ console.log("Batch parity: 3 different products, first and subsequent requests e
 
 // Local library and histories remain editable and durable.
 const directionsModule = await import(await moduleUrl(new URL("../lib/social/art-direction-library.ts", import.meta.url)));
+{
+  // Campaign consistency: a fixed look, one app-assigned variation per piece, and a request-only anchor image.
+  const builtIns = await import(await moduleUrl(new URL("../lib/social/directions.ts", import.meta.url)));
+  const lookModule = await import(await moduleUrl(new URL("../lib/social/campaign-look.ts", import.meta.url)));
+  const catalog = JSON.parse(await readFile(new URL("../lib/social/model-catalog.json", import.meta.url), "utf8"));
+  const lookSettings = generationModule.modelPresetSettings(schema.generationSettingsSchema.parse({}), [catalog[0].faceDetail, catalog[0].face, catalog[0].body], catalog[0].name, catalog[0].id);
+  const lookPlan = generationModule.referencePlan(sceneProduct, mainImage, lookSettings);
+  const section = (prompt, from, to) => prompt.split(from)[1].split(to)[0];
+  for (const direction of builtIns.BUILT_IN_DIRECTIONS) {
+    assert(direction.instructions.length <= 1500); assert(sceneModule.parseDirectionRecipe(direction.instructions), "Built-in directions must be structured");
+    const [first, second] = [0, 1].map(variation => sceneModule.scenePrompt(lookSettings, lookPlan, { title: sceneProduct.title, brief: direction.instructions, variation }));
+    assert.equal(section(first, "CAMPAIGN LOOK", "THIS IMAGE"), section(second, "CAMPAIGN LOOK", "THIS IMAGE"));
+    assert.notEqual(section(first, "THIS IMAGE", "LIGHT:"), section(second, "THIS IMAGE", "LIGHT:")); assert(!first.includes("|"));
+    assert.equal(first, sceneModule.scenePrompt(lookSettings, lookPlan, { title: sceneProduct.title, brief: direction.instructions, variation: 0 }), "A piece keeps its scene when regenerated");
+    assert(first.length < 3200, "Structured prompt grew: " + first.length);
+  }
+  assert.equal(sceneModule.parseDirectionRecipe("Texto libre: sin formato\nOtra línea"), null);
+  assert.equal(directionsModule.loadArtDirections([{ ...builtIns.SOLAR_POETRY, instructions: builtIns.LEGACY_BUILT_IN_INSTRUCTIONS[1] }]).find(item => item.name === "Solar poetry").instructions, builtIns.SOLAR_POETRY.instructions);
+  const anchored = lookModule.withCampaignLook(lookSettings, pngFixture, "Otra prenda"), anchoredPlan = generationModule.referencePlan(sceneProduct, mainImage, anchored);
+  assert.equal(lookSettings.artReferences.length, 0); assert.equal(anchoredPlan.campaignLookReference, anchoredPlan.referenceImages.length);
+  assert.equal(anchoredPlan.preparationPolicy.roles.at(-1), "art"); assert.equal(lookPlan.campaignLookReference, null);
+  const anchoredPrompt = sceneModule.scenePrompt(anchored, anchoredPlan, { title: sceneProduct.title, brief: masterDirection });
+  assert(anchoredPrompt.includes(`Image ${anchoredPlan.campaignLookReference} is an earlier image of this campaign`)); assert(!anchoredPrompt.includes("Art references"));
+  assert.equal(lookModule.withCampaignLook(anchored, pngFixture, "x").artReferences.length, 1);
+  const piece = (id, generatedImage, aiReviewed = false) => ({ id, composition: { generatedImage, aiReviewed }, generation: undefined });
+  assert.equal(lookModule.campaignLookSource([piece("a", null), piece("b", pngFixture), piece("c", pngFixture, true)], "a").id, "c");
+  assert.equal(lookModule.campaignLookSource([piece("a", pngFixture), piece("b", pngFixture)], "a").id, "b"); assert.equal(lookModule.campaignLookSource([piece("a", pngFixture)], "a"), null);
+  const editWithLook = generationModule.referencePlan(sceneProduct, mainImage, anchored, { image: pngFixture, productId: sceneProduct.id, presetId: catalog[0].id, stage: "campaign" });
+  assert.equal(editWithLook.campaignLookReference, null);
+  console.log("Campaign consistency: fixed look text, per-piece scene rotation, stable regeneration, legacy built-in upgrade, request-only anchor and adjustment exclusion passed.");
+}
 const { artDirectionSettings } = await import(await moduleUrl(new URL("../lib/social/art-direction.ts", import.meta.url)));
 const custom = directionsModule.createArtDirection({ name: "Noche de verano", recipe: { scene: "Calle mojada con un auto antiguo", lighting: "Flash directo con ambiente nocturno", pose: "Mirada lateral y paso natural", camera: "Cuerpo entero", palette: "Rojo en los objetos", details: "Reflejos coherentes" } });
 assert(custom.instructions.includes("Iluminación: Flash directo")); assert(custom.instructions.length <= 1500);

@@ -12,8 +12,7 @@ export function VersionRecovery({ project, disabled, onChange, compact = false }
   const versions = projectVersions(project), locked = disabled || !canSwitchVersion(project);
   if (!versions.length) return <p className="version-history-empty">Las composiciones y sus variaciones aparecerán acá cuando se creen.</p>;
   const gallery = <section className="version-history" aria-label="Historial de versiones">
-    <header><h3>Versiones y variaciones</h3><p>Elegí una versión como base para seguir trabajando. Las demás se conservan.</p></header>
-    <p className="version-history-note">Cambiar de versión no usa créditos. Generar un nuevo ajuste sí. Las versiones se guardan en este navegador.</p>
+    <p className="version-history-note">Elegí desde cuál seguir. Cambiar de versión no usa créditos y las demás se conservan.</p>
     {locked && <p className="version-history-note" role="status">Podés revisar las imágenes mientras termina la operación en curso.</p>}
     <div className="version-history-grid">{versions.map(item => <article key={item.version.id} data-current={item.current}>
       <div className="version-history-preview">{item.composition.generatedImage ? <ImageZoom src={item.composition.generatedImage} alt={`Versión ${item.version.number} de ${project.product.title}`} /> : <div className="version-history-unavailable"><History size={28} /><span>{item.generation?.resultAvailable ? "Imagen pendiente de descarga" : "Tarea sin imagen descargada"}</span></div>}</div>
@@ -21,10 +20,10 @@ export function VersionRecovery({ project, disabled, onChange, compact = false }
         <span>{item.version.label}</span>{item.parentNumber && <small>Basada en versión {item.parentNumber}</small>}
         {item.version.instruction && <p className="version-history-instruction" title={item.version.instruction}>{item.version.instruction}</p>}
         <time dateTime={item.version.createdAt}>{new Date(item.version.createdAt).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}</time>
-        <button type="button" className={item.current ? "" : "social-primary"} disabled={locked || item.current} onClick={() => { onChange(restoreVersion(project, item.version.id)); setOpen(false); }}>{item.current ? "Versión actual" : item.composition.generatedImage ? "Trabajar desde esta versión" : "Ver tarea guardada"}</button>
+        <button type="button" className={item.current ? "btn" : "social-primary"} disabled={locked || item.current} onClick={() => { onChange(restoreVersion(project, item.version.id)); setOpen(false); }}>{item.current ? "Versión actual" : item.composition.generatedImage ? "Trabajar desde esta versión" : "Ver tarea guardada"}</button>
       </div>
     </article>)}</div>
     {versions.length === 1 && <p className="version-history-note">Esta es tu primera versión. Pedí un ajuste para crear otra a partir de ella.</p>}
   </section>;
-  return compact ? <><button type="button" onClick={() => setOpen(true)}><History size={16} />Versiones · {versions.length}</button><StudioDialog open={open} onOpenChange={setOpen} title="Versiones y variaciones" description="Retomá cualquier versión y explorá otra variante conservando las anteriores." wide>{gallery}</StudioDialog></> : gallery;
+  return compact ? <><button type="button" className="btn" onClick={() => setOpen(true)}><History size={16} />Versiones · {versions.length}</button><StudioDialog open={open} onOpenChange={setOpen} title="Versiones" description="Todas las imágenes que creaste para esta prenda." wide>{gallery}</StudioDialog></> : gallery;
 }

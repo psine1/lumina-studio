@@ -2,6 +2,7 @@ import { readVerifiedModelAsset } from "@/lib/social/model-assets";
 import { getModel } from "@/lib/magnific/models";
 import type { MagnificTask, PreparedGenerationRequest } from "@/types/generation";
 import type { ValidatedSceneReferences } from "@/lib/social/scene-references";
+import { finishedWebhookTask, webhookUrl } from "@/lib/magnific/webhook";
 
 const API_ORIGIN = "https://api.magnific.com";
 type MagnificErrorShape = { message?: string; error?: string; detail?: string; invalid_params?: { name?: string; reason?: string }[] };
@@ -39,7 +40,9 @@ export async function requestJson<T>(path: string, init?: RequestInit): Promise<
 }
 
 function request(path: string, init?: RequestInit) {
-  return requestJson<MagnificTask>(path, init);
+  // New tasks ask Magnific to notify the receiver when one is configured. Polling keeps working either way.
+  const notify = init?.method === "POST" && typeof init.body === "string" ? webhookUrl() : undefined;
+  return requestJson<MagnificTask>(path, notify ? { ...init, body: JSON.stringify({ ...JSON.parse(init!.body as string), webhook_url: notify }) } : init);
 }
 
 function decodeImageDataUrl(value: string) {
@@ -283,6 +286,9 @@ export async function generateVideo(input: { model: string; prompt: string; aspe
 export async function getGenerationStatus(modelId: string, taskId: string, options: { fresh?: boolean } = {}) {
   const model = getModel(modelId);
   if (!model) throw new Error("UNSUPPORTED_MODEL");
+  // A finished task already reported by webhook needs no status call. Downloads still ask for a fresh result URL.
+  const reported = options.fresh ? undefined : finishedWebhookTask(taskId);
+  if (reported) return reported;
   const path = model.statusEndpoint.replace("{taskId}", encodeURIComponent(taskId));
   return request(options.fresh ? path + (path.includes("?") ? "&" : "?") + "_result=" + Date.now() : path, options.fresh ? { headers: { "Cache-Control": "no-cache, no-store", Pragma: "no-cache" } } : undefined);
 }

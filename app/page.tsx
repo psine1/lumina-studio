@@ -1,5 +1,3 @@
-import { StudioShell } from "@/components/studio/StudioShell";
+import { SocialStudio } from "@/components/social/SocialStudio";
 
-export default function Home() {
-  return <StudioShell mode="image" />;
-}
+export default function Home() { return <SocialStudio />; }

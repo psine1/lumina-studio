@@ -68,7 +68,7 @@ try {
   assert(presetHTML.includes(person.faceDetail)); assert(presetHTML.includes(person.body)); assert(!presetHTML.includes("validada")); assert(!presetHTML.includes("Entrenar"));
   const artProps = { brand: SADAELS, product, productCount: 2, image: garment, format: "portrait", instructions: master, directionName: concept.name, directions: [{ name: concept.name, summary: "Estilo editorial guardado", instructions: master, contentType: "Campaña editorial", approach: "Editorial" }], settings, disabled: false, editing: false, onDirection: noop, onCreateDirection: async () => {}, onChange: noop, onError: noop, onImage: noop, onBack: noop, onPrepare: noop };
   const artHTML = render(ArtDirectionSetup, artProps);
-  assert(!artHTML.includes(master)); assert(artHTML.includes(change)); assert(artHTML.includes("Generar 2 composiciones")); assert(artHTML.includes("Nueva dirección de arte"));
+  assert(!artHTML.includes(master)); assert(artHTML.includes(change)); assert(artHTML.includes("Generar 2 composiciones")); assert(artHTML.includes("Crear tu propia dirección")); assert(artHTML.includes("Sin vista previa"));
   const threeProductsHTML = render(ArtDirectionSetup, { ...artProps, productCount: 3 });
   assert(threeProductsHTML.includes("Generar 3 composiciones")); assert(threeProductsHTML.includes("Cada imagen usa créditos"));
   const garmentChoicesHTML = render(ArtDirectionSetup, { ...artProps, products: [product, { ...product, id: "other-product", title: "Otra prenda" }], photos: {}, onProduct: noop });
@@ -90,7 +90,7 @@ try {
   assert(!versionsHTML.includes(master)); assert.equal((versionsHTML.match(/data-current="true"/g) || []).length, 1);
   const firstVersionHTML = render(VersionRecovery, { project: originalVersion, disabled: false, onChange: noop });
   assert(firstVersionHTML.includes("Esta es tu primera versión"));
-  for (const label of ["Pedir un ajuste", "Crear otra composición", "Aprobar y continuar", "Ampliar imagen", "Versiones y variaciones", "Fuentes y referencias"]) assert(reviewHTML.includes(label));
+  for (const label of ["Pedir un ajuste general", "Comentar sobre la imagen", "Crear otra composición", "Aprobar y continuar", "Ampliar imagen", "Versiones y variaciones", "Fuentes y referencias"]) assert(reviewHTML.includes(label));
   for (const removed of ["PRIVATE_MASTER_SENTINEL", "Confirmar persona y prenda", "Revisar y crear", "Prueba de vestuario", "Aprobar vestuario"]) assert(!reviewHTML.includes(removed));
   const uncreated = { ...project, composition: { ...project.composition, generatedImage: null }, generation: undefined };
   const emptyHTML = render(ReviewWorkspace, { ...reviewProps, project: uncreated });
@@ -105,7 +105,7 @@ try {
   const downloadingHTML = render(ReviewWorkspace, { ...reviewProps, generating: true, project: { ...project, generation: { ...project.generation, status: "pending", resultAvailable: true } } });
   assert(downloadingHTML.includes("Descargando tu imagen")); assert(!downloadingHTML.includes("Creando tu imagen"));
   const flowHTML = render(FlowProgress, { current: "scene", withFitting: true });
-  assert(flowHTML.includes("Paso 4 de 5")); assert(!flowHTML.includes("Vestuario")); assert(flowHTML.includes('aria-current="step"'));
+  assert(flowHTML.includes("Paso 4 de 4")); assert(!flowHTML.includes("Vestuario")); assert(flowHTML.includes('aria-current="step"'));
   const boardHTML = render(CampaignBoard, { pieces: [uncreated, { ...project, id: "second" }], busy: false, generating: false, queued: 0, sessionReady: true, directionName: concept.name, onDirectionName: noop, onOpen: noop, onGenerate: noop, onStop: noop, onDownload: noop, onDownloadPiece: noop, onSaveDirection: noop, onCreate: noop });
   assert(boardHTML.includes("Generar 1 composición")); assert(boardHTML.includes("Descargar")); assert(!boardHTML.includes("Completá primero")); assert(!boardHTML.includes("Aprobar"));
   assert.equal((boardHTML.match(/class="session-piece-open" disabled/g) || []).length, 0, "All pieces open without a first-piece approval gate");
@@ -123,5 +123,5 @@ try {
   nodes(identityForm).find(node => node.type === "button" && node.props.children === "Corregir persona del preset").props.onClick();
   assert(identityDraft.includes("preset Ingrid")); assert(identityDraft.includes("Conservar exactamente la prenda")); assert(identityDraft.includes("pose, encuadre, fondo")); assert.equal(identityRegionClears, 1); assert.equal(submitted.length, 1, "The suggestion only stages a correction and never starts a paid generation");
   assert.equal(network, 0);
-  console.log("Direct scene UI: five-step flow, original preset selection, new structured art directions, no fitting dialogs, composition approval and editing, large gallery, independent piece access, free-form adjustments, pending-task recovery, download without approval and hidden master prompts passed. Zero network calls; browser layout not certified.");
+  console.log("Direct scene UI: four-step flow, original preset selection, new structured art directions, no fitting dialogs, composition approval and editing, large gallery, independent piece access, free-form adjustments, pending-task recovery, download without approval and hidden master prompts passed. Zero network calls; browser layout not certified.");
 } catch (error) { console.error(error.message); process.exitCode = 1; }

@@ -81,5 +81,6 @@ La aplicación no incluye autenticación. Si se expone fuera de un entorno priva
 - No se ha ejecutado una generación real en este checkout porque no hay una API key disponible.
 - El historial es local al dispositivo y no sincroniza entre navegadores.
 - La edición usa image-to-image de FLUX.2 Pro; no simula máscara/inpainting.
-- No hay almacenamiento durable de resultados ni webhooks en el MVP.
+- No hay almacenamiento durable de resultados.
+- Webhook de Magnific: `POST /api/magnific/webhook` acepta solo solicitudes firmadas con `MAGNIFIC_WEBHOOK_SECRET`. Con `MAGNIFIC_WEBHOOK_URL` (dirección pública https de ese endpoint) las tareas nuevas piden el aviso; sin ella la app sigue consultando el estado. Los avisos se guardan en memoria del proceso durante una hora. Prueba local: `node scripts/verify-magnific-webhook.mjs`.
 - Los límites de referencias y opciones visibles provienen de la matriz de capacidades documentada.

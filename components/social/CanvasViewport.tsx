@@ -64,8 +64,7 @@ export function CanvasViewport({ allowExpand = true, selectionLabel = "Seleccion
         {[.25, .5, 1, 1.5, 2, 3, 4].map((value) => <option value={value} key={value}>{value * 100}%</option>)}
       </select>
       <button type="button" aria-label="Acercar" disabled={scale >= 4} onClick={() => adjustZoom(scale * 1.25)}><ZoomIn size={15} /></button>
-      <button type="button" onClick={reset}>Ajustar</button>
-      {allowExpand && <button type="button" aria-label={expanded ? "Cerrar vista ampliada" : "Ampliar lienzo"} aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}{expanded ? "Cerrar" : "Ampliar"}</button>}
+      {allowExpand && <button type="button" aria-label={expanded ? "Cerrar vista ampliada" : "Ampliar lienzo"} aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button>}
       {toolbarActions && <div className="post-viewport-actions">{toolbarActions}</div>}
     </div>
     <div ref={viewport} className={`post-viewport ${moving ? "hand" : ""} ${dragging ? "dragging" : ""}`} tabIndex={0} aria-label="Lienzo. Usá Mano para desplazar, Control o Comando más rueda para zoom, y Espacio para activar la mano temporalmente."
@@ -87,6 +86,6 @@ export function CanvasViewport({ allowExpand = true, selectionLabel = "Seleccion
       <div className="post-canvas-position" style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}><div className="post-canvas-content" style={{ width, height, transform: `scale(${scale})`, "--view-scale": scale } as CSSProperties}>{children}</div></div>
       {floatingPanel}
     </div>
-    <div className="post-viewport-hint">{moving ? "Arrastrá para mover la vista" : "Ctrl / ⌘ + rueda: zoom · Mano o Espacio: mover · 0: ajustar"}</div>
+    <div className="post-viewport-hint">{moving ? "Arrastrá para mover la vista" : "Ctrl + rueda para acercar · Espacio para mover"}</div>
   </div>;
 }

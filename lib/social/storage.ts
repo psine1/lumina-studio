@@ -156,7 +156,7 @@ export async function deleteStoredBrand(id: string) {
   const [, remaining] = await Promise.all([done, result(settings.get("brands")).then((raw) => {
     const brands = brandSchema.array().parse(raw || []);
     const next = brands.filter((brand) => brand.id !== id);
-    if (!next.length) throw new Error("Conservá al menos un Brand Kit. Creá otro antes de eliminar este.");
+    if (!next.length) throw new Error("Tiene que quedar al menos una marca. Creá otra antes de eliminar esta.");
     settings.put(next, "brands"); settings.put(next[0], "brand");
     return next;
   })]);
